@@ -1,0 +1,199 @@
+\documentclass[aspectratio=169]{beamer}
+
+%%% 1 => show slide number
+%%% 0 => hide slide number
+\def\insertpagenumber{1}
+
+\title[BA-TOS-SF -- PC5]{BA-TOS-SF\\[4pt]{\LARGE TCC I -- Ponto de Controle 5}}
+\date{TCC I -- Ponto de Controle 5}
+\author[Felipe Vilhena Dias]{Felipe Vilhena Dias\\Zenilton K. G. Patroc\'inio Jr. -- Nicolas Passat -- Yukiko Kenmochi -- Silvio Jamil F. Guimar\~aes}
+\institute[]{}
+
+\makeatletter
+\def\input@path{{./general/}{./presentations/}}
+\graphicspath{{./general/}{./presentations/felipe/batos/images/}{../figs/journal/}}
+\makeatother
+
+\newcommand{\pathtodir}{./presentations/felipe/batos/}
+
+\input{./general/ppginf-preamble.tex}
+\input{./general/sj-commands.tex}
+
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{adjustbox}
+\usetikzlibrary{positioning}
+\usetheme{pucvirtual}
+
+\setbeamertemplate{navigation symbols}{}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.08}
+
+\newcommand{\SF}{BA-TOS-SF}
+\newcommand{\rg}{r_{\mathrm{granulo}}}
+\newcommand{\src}[1]{\par\vfill{\tiny\color{gray}Source: \texttt{#1}}}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+% 1
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 2
+\begin{frame}{Context and problem: grains in 3D micro-CT}
+\begin{columns}[T,onlytextwidth]
+\column{0.54\textwidth}
+\footnotesize
+\begin{itemize}
+  \item \textbf{Micro-CT of granular materials:} non-destructive 3D view of a specimen at particle scale, scanned at
+        successive loading stages (Pinz\'on et al., 2025; 6 specimens, Zenodo 8014905).
+  \item \textbf{Why instances matter:} particle morphology drives granular deformation; volume, shape, orientation,
+        contacts and tracking are all computed from the support of each segmented grain, so segmentation errors
+        propagate to every measurement.
+  \item \textbf{Why it is hard:}
+  \begin{itemize}\scriptsize
+    \item \textbf{touching grains} with similar grey levels: the mask is easy, the split is not;
+    \item \textbf{boundaries}: crop faces, the confining membrane and exterior air;
+    \item \textbf{scale}: grain radius changes with the specimen ($\approx$10 to 15 voxels).
+  \end{itemize}
+\end{itemize}
+\column{0.44\textwidth}
+\centering
+\vspace{0.3cm}
+\includegraphics[width=\linewidth,height=0.55\textheight,keepaspectratio]{pc5_fig1_row1_grey_gt.png}\\
+{\scriptsize EFRGP01\_00\_crop04, central $xy$ slice ($z=100$) of a $200^3$ crop: grey value and ground truth
+(one colour per grain).\par}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 3
+\begin{frame}{Related work}
+\centering
+\footnotesize
+\begin{adjustbox}{max width=\linewidth,max totalheight=0.80\textheight}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{4.2cm}}
+\toprule
+\textbf{Family} & \textbf{Representative work} & \textbf{Idea} & \textbf{Limitation for grains} \\
+\midrule
+Classical watershed & Beucher \& Lantu\'ejoul 1979; Soille 2003 & Otsu mask + distance / marker-controlled watershed & Quality hinges on markers: over- or under-segmentation \\
+Adaptive / hybrid watershed & Burgmann et al.\ 2022; Alshembari et al.\ 2024; Wang et al.\ 2025 & Adaptive $h$-extrema; random-forest merging; level-set refinement & Partition first, repair afterward; parameters tied to packing \\
+ToS / connected operators & Salembier et al.\ 1998; G\'eraud et al.\ 2013; Passat \& Kenmochi 2022; Mendes Forte et al.\ 2025 & Self-dual inclusion hierarchy, region-level filtering & General tools; not an instance-segmentation pipeline \\
+Foundation models & Cellpose (Stringer et al.\ 2021); Cellpose-SAM (Pachitariu et al.\ 2025) & Learned flows, 2D training, 3D by averaging & Trained on cells/nuclei; GPU and weights; no traceable markers \\
+BA-TOS & Dias et al., SIBGRAPI 2026 & ToS-MIN markers, boundary rejection, safeguard, watershed & One specimen; absolute constants; unexplained failure on 2 crops \\
+\midrule
+\textbf{This work: \SF} & TCC I (this report) & \textbf{Failure explained; scale from the image; no absolute constants} & Validated on 52 held-out crops of 6 specimens \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 4
+\begin{frame}{Method: what \SF{} changes}
+\begin{columns}[T,onlytextwidth]
+\column{0.36\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.50\textheight,keepaspectratio]{pc5_fig2_crop05_xy.png}\\
+{\tiny EFRGP01\_00\_crop05, $xy$ slice. Magenta: membrane; blue: exterior air (51\,\% of the crop). Red dots:
+SIBGRAPI markers (53 in crop, in pores and air); cyan rings: \SF{} markers (188, about one per grain).\par}
+\column{0.62\textwidth}
+\scriptsize
+\begin{enumerate}
+  \item \textbf{Crop05 cause:} exterior air (value 0) drags the flatten offset $\mathrm{median}(blur>0)$ from 186 to
+        0.9; grains lose contrast and markers collapse. \textbf{Specimen-only offset} $\mathrm{median}(blur\ge 1)$ = 176.7:
+        dev crop-macro F1@0.50 0.824 $\rightarrow$ 0.976, safeguard no longer needed.
+  \item \textbf{Granulometric scale:} $\rg = \arg\max_r$ of the pattern spectrum of the specimen foreground; no free
+        parameter; 64/64 crops within $\pm$10\,\% of the GT radius.
+  \item \textbf{Absolute constants removed:} with $s=\rg/10$, lengths scale by $s$, volumes by $s^3$, counts by $1/s^3$.
+\end{enumerate}
+\vspace{-0.1cm}
+\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lcc}
+\toprule
+\textbf{93 constants} & \textbf{SIBGRAPI} & \textbf{\SF} \\
+\midrule
+Fixed in voxels (lengths, volumes, counts) & 43 & \textbf{0} (scaled) \\
+Ad-hoc thresholds and rules & 6 & \textbf{0} (replaced) \\
+Absolute grey-level guards & 3 & \textbf{0} (removed) \\
+Dimensionless (weights, ratios, percentiles) & 41 & 41 (kept) \\
+\midrule
+Scale source & EDT maxima ($\hat r$) & pattern spectrum ($\rg$) \\
+Flatten offset & median$(blur > 0)$ & median$(blur \ge 1)$ \\
+Dark threshold & $\min(\mathrm{Otsu}-10,\ p_{40},\ 135)$ & Otsu on specimen \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 5
+\begin{frame}{Preliminary results: 52 held-out crops, 6 specimens}
+\begin{columns}[T,onlytextwidth]
+\column{0.50\textwidth}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lrcccc}
+\toprule
+Specimen & $n$ & SIBGRAPI'26 & + offset & \SF & Cellpose-SAM$^\dagger$ \\
+\midrule
+EFR & 12 & 0.879 & 0.956 & \textbf{0.985} & 0.999 \\
+EFS &  8 & 0.882 & 0.968 & \textbf{0.974} & 0.999 \\
+EMR &  8 & 0.303 & 0.250 & \textbf{0.980} & 0.998 \\
+EMS &  8 & 0.432 & 0.479 & \textbf{0.986} & 0.999 \\
+EOR &  8 & 0.293 & 0.238 & \textbf{0.754} & 0.996 \\
+EOS &  8 & 0.265 & 0.365 & \textbf{0.754} & 0.998 \\
+\midrule
+All & 52 & 0.538 & 0.575 & \textbf{0.912} & 0.998 \\
+\midrule
+Safeguard fires & & 30 & 13 & \textbf{0} & -- \\
+Crashes & & 1 & 5 & \textbf{0} & -- \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+
+\vspace{0.15cm}
+\raggedright
+{\tiny Crop-macro F1@0.50, no size filter; crop list pre-registered, nothing tuned on test.
+BA-TOS columns: seed-ignore evaluation.
+$^\dagger$\texttt{cpsam\_v2}, default settings, no-marker evaluation (Cellpose has no seeds); \SF{} in the same
+mode: 0.896 (all 52).}
+
+\vspace{0.1cm}
+\footnotesize
+\begin{itemize}
+  \item \SF: 0.97--0.99 on EF and EM; 0.75 on the large EO grains.
+  \item Cellpose-SAM remains above it on every specimen.
+\end{itemize}
+\column{0.48\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.86\textheight,keepaspectratio]{fig1_qualitative_slices.png}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 6
+\begin{frame}{Next steps (TCC II)}
+\begin{enumerate}
+  \item \textbf{Full volume on the 6 specimens:} tiled \SF{} (cores $160^3$, halo $\lceil 2\rg\rceil$, padded tiles of
+        $200^3$, centroid ownership, IoU stitching with orphan rescue). Smoke test on a $600^3$ block of EFRGP01\_00:
+        9,753 instances, F1@0.50 = 0.865.
+  \item \textbf{Tracking 00 $\rightarrow$ 01:} match \SF{} instances between scans and compare correspondences and
+        displacements with the authors' tracking files; extend contact recall to the full volume.
+  \item \textbf{3D morphological descriptors:} volume, equivalent diameter, surface, sphericity, elongation,
+        orientation and centroid error per grain against the GT, separating systematic bias from badly shaped grains.
+  \item \textbf{Journal writing with the coauthors:} extension of the SIBGRAPI paper as a benchmark and protocol
+        contribution (pre-registered 64-crop, 6-specimen benchmark; \SF{} as a transparent training-free reference
+        next to Cellpose-SAM).
+\end{enumerate}
+\end{frame}
+
+\end{document}
