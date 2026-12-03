@@ -1,0 +1,9 @@
+factor,node set,valid GT,representable@0.50,representable@0.75,GT contact pairs,split,no_neck,no_shape,no_neck given both representable,median best IoU,NO NECK (centre test)
+0.7,all ToS nodes,8939,0.0,0.0,35742,0.0,0.0,1.0,,0.17904304450397857,1.0
+0.7,MAX-like nodes,8939,0.0,0.0,35742,0.0,0.0,1.0,,0.17904304450397857,1.0
+1.0,all ToS nodes,2808,0.0,0.0,10149,0.0,0.0,1.0,,0.1766750261764104,1.0
+1.0,MAX-like nodes,2808,0.0,0.0,10149,0.0,0.0,1.0,,0.1766750261764104,1.0
+1.4,all ToS nodes,877,0.0,0.0,2703,0.0,0.0,1.0,,0.16330809526209217,1.0
+1.4,MAX-like nodes,877,0.0,0.0,2703,0.0,0.0,1.0,,0.16330809526209217,1.0
+2.0,all ToS nodes,188,0.0,0.0,420,0.0,0.0,1.0,,0.17086854171168903,1.0
+2.0,MAX-like nodes,188,0.0,0.0,420,0.0,0.0,1.0,,0.17086854171168903,1.0
