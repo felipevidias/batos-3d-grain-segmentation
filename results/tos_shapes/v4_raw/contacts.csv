@@ -1,0 +1,7 @@
+factor,method,reference,n_ref,pred_counted,precision,recall
+1.0,v4 ToS contacts (LCA + 2-voxel band),GT 6-adj (valid pairs),10149,61,1.0,0.006010444378756528
+1.0,v4 ToS contacts (LCA + 2-voxel band),authors ContactPoint (valid pairs),6272,61,1.0,0.00972576530612245
+1.0,v4 6-adjacency only,GT 6-adj (valid pairs),10149,0,,0.0
+1.0,v4 6-adjacency only,authors ContactPoint (valid pairs),6272,0,,0.0
+1.0,SF 6-adjacency,GT 6-adj (valid pairs),10149,9691,0.9700753276235683,0.9262981574539364
+1.0,SF 6-adjacency,authors ContactPoint (valid pairs),6272,9691,0.6107728820555154,0.943718112244898

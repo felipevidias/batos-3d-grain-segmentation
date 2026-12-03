@@ -856,3 +856,29 @@ Kept: every label volume (segmentations/, filter/*_labels.tif, native/, labels.t
 crop-size input volumes, and the three flattens read by journal Fig. 3 (frozen 00_crop04, 00_crop05; fixflat A 00_crop05).
 crops*, gt_full untouched. Full file list: logs/runs_cleanup_2026-11-23_deleted_files.txt.
 Consequence: scripts/run_v2_control.py and any intermediate-level determinism check now need the stage to be re-run first.
+
+## 2026-12-03 — Phase 6b: grains and contacts as shapes of the ToS (CLOSED; docs/TOS_SHAPES.md)
+
+- New `src/batos_v4/` (GT-free): `prep.py` rebuilds the v3 fixflat selector and the openrec-flattened image (the
+  2026-11-23 cleanup deleted them; bg_ref 198.84 = v3 run on crop04); `prep_raw.py` builds the raw p1–p99 stretch on
+  v3 specimen voxels; `tos_shapes.py` = ToS (Higra) → MAX-like nodes → V, S (contour length), compactness 36πV²/S³,
+  contour contrast, face contact, V/V_grain → g = compactness·exp(−|log V/V_grain|)·contrast/255 → shape-space
+  extinction (max-tree of g on the contracted tree, attribute = V of the top shape) → regional maxima with
+  ext ≥ V_grain/2 → greedy nesting resolution (regional maxima CAN be nested; 1,152–1,905 conflicts dropped on dev)
+  → reject face-touching → instances; contacts = LCA + 2-voxel band. No parameter tuned.
+- Scripts: `run_tos_shapes.py` (48 crops × fixflat + openrec, 0 failures, ≈ 2–3 min/crop, peak 4.8 GB),
+  `evaluate_tos_shapes.py` (evaluate_v2 no-marker for v4 and SF, SF seed-ignore, seeded/split, contacts vs GT
+  6-adjacency and the authors' ContactPoint lists, oracle representable@t and centre no-neck test),
+  `figure_tos_shapes.py`. SF numbers reproduce results/v3_scale_test exactly.
+- Dev (12 crops), crop-macro F1@0.50: fixflat (specification) 0.000 ± 0.000, openrec 0.099 ± 0.060, raw
+  0.101 ± 0.057; SF 0.979 (no-marker) / 0.989 (seed-ignore). F1@0.75 = 0 for every v4 run. Grains with any ToS shape at
+  IoU ≥ 0.5: 0 / 279 / 282 of 2,808 (none at 0.75). No-neck fraction (centre test): 1.000 / 0.870 / 0.869.
+  ToS contacts: precision 1.000, recall ≤ 0.006 (SF 6-adjacency 0.970 / 0.926).
+- crop04: fixflat 0.000 / 0 / 1.00; openrec 0.242 / 62 / 0.70; raw 0.241 / 62 / 0.70 (F1 / shapes IoU ≥ 0.5 / no-neck).
+- Synthetic 0.7 / 1.4 / 2.0: fixflat 0.000 everywhere; openrec macro 0.218 / 0.147 / 0.145, shapes IoU ≥ 0.5 0.22 /
+  0.14 / 0.14, no-neck 0.58 / 0.67 / 0.51; SF 0.972 / 0.979 / 0.900 (no-marker).
+- Openrec and raw are nearly order-equivalent (0.0–0.9 % discordant voxel pairs vs raw; fixflat 38–40 %), hence the
+  same tree. Conclusion: grains are not shapes of the intensity hierarchy (contact as bright as intra-grain texture;
+  separating levels erode the partial-volume rim). Grains/contacts need a geometric partition (SF's distance
+  watershed); the ToS is a marker source. Untested follow-up: the oracle ceiling of a geometric (EDT) hierarchy.
+- all_runs.csv: 108 rows phase6b_tos_shapes_{v4,v4_openrec,v4_raw}/<crop>. raw ran on dev only (as requested).

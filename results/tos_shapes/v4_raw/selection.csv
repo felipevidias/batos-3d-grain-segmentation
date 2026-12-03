@@ -1,0 +1,2 @@
+factor,crops,valid_gt,v4_instances,v4_seeded,v4_split,sf_seeded,sf_split,v4_regional_maxima,v4_ext_passed,v4_nesting_dropped,v4_face_rejected,v4_median_V,v_grain
+1,12,2808,2560,2304,13,2786,5,160467,6244,1905,1779,4685.0,4188.790204786391
