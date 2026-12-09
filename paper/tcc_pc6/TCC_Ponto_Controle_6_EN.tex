@@ -1,0 +1,707 @@
+\documentclass[12pt]{article}
+\providecommand{\normalsfcodes}{}
+
+\usepackage{sbc-template}
+\usepackage{graphicx,url}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\makeatletter\providecommand{\bbl@normalsf}{}\makeatother
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{float}
+\usepackage[authoryear,round]{natbib}
+% sbc-template redefines \@lbibitem at the end of the preamble, which breaks natbib's
+% author-year labels; keep natbib's definition.
+\makeatletter
+\let\NATsaved@lbibitem\@lbibitem
+\AtBeginDocument{\let\@lbibitem\NATsaved@lbibitem}
+\makeatother
+\usepackage[colorlinks=true,citecolor=blue,linkcolor=black,urlcolor=blue]{hyperref}
+
+\setlength{\bibsep}{1pt}
+\renewcommand{\bibfont}{\small}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=3pt,parsep=0pt}
+
+\graphicspath{{../figs/journal/}{../figs/}}
+
+\sloppy
+
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.92}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
+
+\newcommand{\SIB}{BA-TOS~[SIBGRAPI'26]}
+\newcommand{\FIX}{BA-TOS + corrected flattening}
+\newcommand{\SF}{BA-TOS-SF}
+\newcommand{\CP}{Cellpose-SAM}
+\newcommand{\rg}{r_{\mathrm{granulo}}}
+\newcommand{\Vg}{V_{\mathrm{grain}}}
+
+\title{BA-TOS-SF: Scale-Free Boundary-Aware Tree-of-Shapes Segmentation of Grains in 3D Micro-CT, with External Validation, Foundation-Model Benchmarking, and Hierarchies as the Segmentation Object}
+
+\author{Felipe Vilhena Dias\inst{1}, Silvio Jamil Ferzoli Guimarães\inst{1},\\ Yukiko Kenmochi\inst{2}, Nicolas Passat\inst{3},\\ Zenilton Kleber Gonçalves do Patrocínio Júnior\inst{1}}
+
+\address{Laboratory of Image and Multimedia Data Science (IMScience),\\
+Pontifícia Universidade Católica de Minas Gerais (PUC Minas),\\ Belo Horizonte, MG, Brazil
+\nextinstitute
+GREYC, UMR CNRS 6072, Université de Caen Normandie, Caen, France
+\nextinstitute
+CReSTIC, Université de Reims Champagne-Ardenne, Reims, France}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Identifying individual grains in 3D micro-CT is a prerequisite for studying the morphology, contacts and kinematics
+of granular materials, but densely packed grains touch and share grey levels. This project extends BA-TOS, a
+training-free method that selects watershed markers from a Tree of Shapes (ToS). We trace its boundary-crop failure
+to an intensity offset biased by exterior air, and propose BA-TOS-SF, whose size constants follow a granulometric
+scale estimate. On 52 pre-registered held-out crops from six specimens, crop-macro F1@0.50 rises from 0.54 to 0.91;
+the Cellpose-SAM foundation model reaches 0.998 and serves as reference. This raised the question of what a
+morphological hierarchy provides that a learned model does not. Intensity hierarchies cannot partition touching
+grains: on the development crops no ToS shape of the selector image matches a grain, about 10\,\% do on the raw
+image, and 87\,\% of contacts have no grey-level neck. The distance-function hierarchy, by contrast, holds a pure
+core for every grain and separates every contact on the development crop: flooding oracle-selected cores gives
+F1 = 1.000, and a GT-free selection 0.958 with no false positive. TCC~II will treat instances and contacts as shapes
+of the distance function.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+
+X-ray micro-computed tomography (micro-CT) enables non-destructive three-dimensional observation of the internal
+structure of materials at particle scale. In granular materials, it supports quantitative studies of particle
+morphology, orientation, contacts, rearrangement, and deformation, and particle morphology has been shown to
+strongly influence granular deformation processes \citep{pinzon2025}. Because morphological measurements are
+computed from the segmented support of each particle, segmentation errors propagate directly to estimates of
+volume, surface area, equivalent diameter, orientation, and contact geometry.
+
+Grains are densely packed, frequently touch each other, may exhibit similar grey-level distributions, and are
+affected by noise, partial-volume effects, and reconstruction artifacts. A conventional workflow separates
+foreground from background, for instance with Otsu's criterion \citep{otsu1979}, and then applies a marker-controlled
+distance watershed to split touching particles \citep{beucher1979,soille2003}; the final partition depends
+strongly on marker quality.
+
+This TCC builds on our previous work, BA-TOS \citep{dias2026}. BA-TOS extracts dark candidate regions from a 3D
+Tree of Shapes (ToS), rejects candidates connected to the crop boundary, refines them into internal markers, and
+runs a marker-controlled distance watershed inside an Otsu mask. A GT-free safeguard replaces the ToS markers by
+distance-transform markers when their supports collapse to a few voxels. On 12 crops of one specimen, BA-TOS
+reached a crop-macro F1@0.50 of $0.906 \pm 0.210$ with the safeguard and $0.824 \pm 0.367$ without it. The
+published method left three points open: (1) a failure on the two crops containing the specimen boundary (F1
+0.012 without the safeguard), whose cause was not identified; (2) close to a hundred constants, many of them
+absolute sizes in voxels or absolute grey levels; and (3) a single specimen, with the same crops used for design
+and evaluation.
+
+The third checkpoint (PC3) proposed a direct selection of instances in the hierarchy; extinction-based selection
+of ToS minima reached at best F1@0.50 = 0.906 on the development crop (0.985 for the BA-TOS selector), because
+secondary minima split grains, and PC4 strengthened the marker-based pipeline instead.
+
+\textbf{Research question.} Benchmarking against Cellpose-SAM (Section~\ref{sec:cellpose}) changed the question.
+A learned generalist model, never trained on micro-CT, segments these grains almost perfectly. Accuracy alone
+therefore no longer justifies a training-free method, and the question that emerged is: \emph{what does a
+morphological hierarchy provide that a learned model does not?} Our answer, developed in this report and to be
+defended in TCC~II, is that a suitable hierarchy makes the segmentation itself an object of the representation:
+grains are nodes, contacts are the nodes where two grains merge, and every decision can be traced to a node, a
+level, and a guarantee. This holds only for the right hierarchy. \textbf{TCC~II thesis:} \emph{in dense granular
+micro-CT, grain instances and their contacts are shapes of the hierarchy of the distance function, not of an
+intensity hierarchy, and can be selected from it without training.}
+
+\textbf{Contributions of TCC~I.}
+\begin{enumerate}
+  \item The boundary-crop failure of BA-TOS is explained (exterior air biases a flattening offset) and removed by a
+        one-line, specimen-only correction (Section~\ref{sec:diag}).
+  \item \SF{}: every size constant follows a granulometric scale estimate and all thresholds are computed on the
+        specimen; 43 fixed voxel-size constants and 9 ad-hoc thresholds or guards are removed (Section~\ref{sec:sf}).
+  \item A pre-registered held-out evaluation on 52 crops from six specimens and a one-at-a-time audit of 96
+        constants (Sections~\ref{sec:audit}, \ref{sec:test}).
+  \item A benchmark against Cellpose-SAM under the same protocol, including robustness and boundary fidelity
+        (Section~\ref{sec:cellpose}).
+  \item A negative result with its mechanism: grains and contacts are almost never shapes of an intensity ToS,
+        because 87\,\% of contacts have no grey-level neck (Section~\ref{sec:res6b}).
+  \item A positive first result: in the max-tree of the distance function every grain has a pure core and every
+        contact a neck; a GT-free selection in this hierarchy reaches 0.958 on the development crop
+        (Section~\ref{sec:res6c}).
+\end{enumerate}
+
+Figure~\ref{fig:slices} gives an overview of the four methods compared in Sections~\ref{sec:diag}--\ref{sec:eo}:
+\SIB{} (the published method), \FIX{} (the published method with the one-line offset correction), \SF{} (the
+proposed scale-free method), and \CP{} (default settings).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.82\textwidth]{fig1_qualitative_slices.png}
+\caption{Central $xy$ slice ($z=100$) of four $200^3$ crops (rows): the development crop EFRGP01\_00\_crop04, the
+boundary crop EFRGP01\_00\_crop05 (membrane and exterior air), and interior test crops of specimens EMR and EOR.
+Columns: grey value, ground truth, \SIB, \FIX, \SF, \CP. A prediction matched to a GT grain (3D IoU $>0.5$) takes
+its colour; excluded GT is desaturated; insets magnify the yellow window. Under each panel: F1@0.50 of the whole
+3D crop, no-marker evaluation, no size filter.}
+\label{fig:slices}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Literature Review and Related Work}
+
+\subsection{Particle separation and morphological analysis in micro-CT}
+
+The standard morphological route to separating touching grains starts from a foreground mask and applies a
+distance transform and watershed \citep{beucher1979,soille2003}. It is interpretable and training-free, but it
+transfers much of the difficulty to marker construction. \citet{burgmann2022} use an adaptive $h$-extrema transform
+of the distance map to suppress irrelevant maxima before the watershed, with $h$ estimated from packing
+characteristics; this is the closest existing method to the geometric hierarchy studied in Section~\ref{sec:hier},
+and our $h$-maxima baseline follows it. \citet{alshembari2024} start from a watershed partition and use a random
+forest to detect fragments to merge, and \citet{wang2025} correct over-segmentation and refine boundaries with a
+level set. Their common structure is \emph{partition first, repair afterward}.
+
+\textbf{Contacts.} In experimental granular mechanics, contacts are usually detected on the label image as pairs of
+adjacent grains, and their orientation is refined afterwards; \citet{wiebicke2017} analyse the metrology of this
+process and show that contact detection and orientation are sensitive to the segmentation at the contact. The
+spam toolkit \citep{stamati2020} provides label-based contact detection and related tools. The dataset used here
+comes with the authors' contact lists for every scan \citep{pinzon2023,pinzon2025}, which we use as a second
+reference. In all these works, contacts are a by-product of the partition; none of them obtains contacts from a
+hierarchy.
+
+\subsection{Hierarchical mathematical morphology and the Tree of Shapes}
+
+Component trees and connected operators established that region-level filtering can simplify an image without
+creating new contours \citep{salembier1998}. The Tree of Shapes is a self-dual hierarchy of the level sets of an
+image \citep{monasse2000}; \citet{geraud2013} gave an efficient algorithm for $n$-dimensional images, and Higra
+computes hierarchies and their attributes \citep{perret2019}. The topological ToS of \citet{passat2022} enriches
+the hierarchy with digital-topological information, and \citet{mendesforte2025,mendesforte2026} show that ToS node
+selection can define consistent connected operators and give complete, compact and topological formulations.
+Extinction values \citep{vachier1995} and granulometries with their pattern spectrum
+\citep{matheron1975,maragos1989} are used here for selection and scale estimation. BA-TOS \citep{dias2026} uses
+ToS-derived candidates as markers for a distance watershed; its limits are those of a method designed and evaluated
+on one specimen.
+
+\textbf{Shape spaces.} \citet{xu2012,xu2016} view the nodes of a tree-based representation as a \emph{shape
+space}: a second hierarchy is built on the nodes by an attribute that need not be increasing, and nodes are
+selected as its extrema, ranked by extinction. Selecting objects becomes selecting nodes, without thresholding the
+attribute, and the result is a connected operator. We use this framework in both hierarchies of
+Section~\ref{sec:hier}.
+
+\textbf{Hierarchical watersheds and saliency.} \citet{najman1996} showed that the watershed contours of an image
+can be valued by their saliency, yielding a hierarchy of segmentations instead of a single partition, with the
+dynamics \citep{grimaud1992} as the classical criterion. \citet{cousty2013} established the constructive links
+between watershed hierarchies, minimum spanning trees, and component trees on edge-weighted graphs, and
+\citet{cousty2018} characterised hierarchies of segmentations by their saliency maps. These results allow a
+segmentation to be read as a cut of a hierarchy and contacts as the contours where regions merge; we use the
+dynamics hierarchy as a baseline.
+
+\subsection{Foundation models for instance segmentation}
+
+Cellpose \citep{stringer2021} predicts flow fields from which masks are obtained by gradient tracking.
+Cellpose-SAM \citep{pachitariu2025} replaces its encoder by a transformer initialised from the Segment Anything
+Model \citep{kirillov2023}, trained in 2D on 22,826 cell and nucleus images from 19 datasets with noise, blur,
+downsampling and 0.25--4$\times$ rescaling augmentations; 3D masks average flows over the three slice directions.
+Cellpose~4 offers \texttt{cpsam}, \texttt{cpsam\_v2} (the default, June 2026) and two DINOv3-based variants. None
+of the documented training data is micro-CT or granular material. Training-free hierarchical methods have
+properties that learned models lack (traceable decisions, CPU execution without weights or non-commercial
+licences, GT-free failure detection); Section~\ref{sec:cellpose} quantifies their cost in accuracy, and
+Section~\ref{sec:hier} asks what they can add.
+
+% ---------------------------------------------------------------------------
+\section{Methodology}
+
+\subsection{Data and evaluation protocol}
+
+We use the public 4D micro-CT dataset of \citet{pinzon2023,pinzon2025}: confined compression tests on six
+specimens (EFR, EFS, EMR, EMS, EOR, EOS) of different grain morphology and size, each scanned at several loading
+stages, with full-volume label maps, grain tracking and contact files provided by the authors. All experiments use
+the first two scans (\texttt{\_00}, \texttt{\_01}) of each specimen.
+
+\textbf{Development set.} The 12 crops of $200^3$ voxels of specimen EFR used in the SIBGRAPI paper (six origins per
+scan), with 2,808 valid GT grains. All design decisions were taken on these crops and on rescaled synthetic copies
+of them (Section~\ref{sec:sf}).
+
+\textbf{Held-out test set.} 52 crops of $200^3$: 12 new EFR crops (no overlap with the development crops) and 8
+crops of each of the other five specimens (4 per scan), 8,614 valid GT grains. Crop positions were drawn by a
+GT-free rule with a fixed random seed (20261106), and the crop list was committed to the repository before any crop
+was cut. Every specimen and scan has at least one crop containing the specimen boundary. No parameter was changed
+for or after the test runs; a crash is scored as an empty segmentation.
+
+\textbf{Evaluation.} Predictions and GT grains are matched one-to-one at 3D IoU thresholds 0.25, 0.50 and 0.75.
+GT grains smaller than 1,000 voxels or touching a crop face are excluded. In the \emph{seed-ignore} mode (the
+SIBGRAPI protocol), a prediction seeded exclusively inside an excluded GT component is ignored, while a
+background-seeded prediction remains a false positive; in the \emph{no-marker} mode, which applies to methods
+without seeds such as Cellpose and the hierarchy-based methods of Section~\ref{sec:hier}, a prediction is ignored
+when at least 50\,\% of its voxels lie in excluded GT. Crop-macro scores (mean $\pm$ sample SD over crops) and
+pooled-object scores are reported in separate tables. Unless stated, no prediction size filter is applied.
+\textbf{Contacts} are scored against the 6-adjacent pairs of valid GT grains, and against the authors' contact lists
+(a strict subset of the GT adjacency); a predicted pair counts only if both its instances are matched at IoU $>0.5$.
+
+\subsection{Analysis of the published pipeline}
+\label{sec:diag}
+
+\textbf{The boundary-crop failure.} The support collapse occurred on the two crops \texttt{crop05}, which contain the
+confining membrane and exterior air (51\,\% of EFRGP01\_00\_crop05). BA-TOS flattens the
+opening-by-reconstruction image \citep{vincent1993} by subtracting a Gaussian background blur and adding back an
+offset $\mathit{bg}_{\mathrm{ref}} = \mathrm{median}(\mathit{blur}[\mathit{blur} > 0])$. The exterior air is clipped
+to exactly 0 by the reconstruction, and the sub-grey-level Gaussian tails over those zero plateaux pass the
+$>0$ test, so the offset falls from 186 (crop04) to 0.9. Grain bodies lose their offset
+(grain median 43 instead of $\approx$160) and merge with pores and air in the dark range where ToS-MIN candidates
+are sought; the 53 resulting markers sit in pores and air, and their supports collapse to 2--3 voxels (\SF{} places 188
+markers on this crop, about one per grain).
+
+Computing the offset over the specimen only, $\mathrm{median}(\mathit{blur} \ge 1)$, restores it to 176.7 on
+EFRGP01\_00\_crop05. With this single change, F1@0.50 rises from 0.012 to 0.992 and from 0.066 to 0.913 on the two
+crop05 (ToS route), the safeguard no longer fires on any development crop, and crop04 is unchanged (0.985, same 398
+markers). The failure is therefore a flattening artefact caused by exterior air, not a property of the
+hierarchical selection.
+
+
+\textbf{The scale estimator on larger grains.} BA-TOS derives its opening radius from a GT-free scale estimate
+$\hat r$, the median of the 1,500 highest local maxima of the Euclidean distance transform (EDT) of the Otsu
+foreground. It is biased by the composition of the crop and halves the radius on the larger grains of the EM and EO
+specimens (Fig.~\ref{fig:scale}, right): only 19 of 63 crops are within $\pm$10\,\% of the GT median inscribed
+radius (median relative error $-$25\,\%). Since the opening radius is the most influential constant of the pipeline
+(Section~\ref{sec:audit}), this error propagates to the whole chain.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.64\textwidth]{fig4_scale_estimates.png}
+\caption{GT-free grain-radius estimates against the GT median inscribed radius for 64 crops (12 development, squares;
+52 test, circles), coloured by specimen. Left, $\rg$ of \SF: 64/64 within $\pm$10\,\% (median error $-$5\,\%).
+Right, $\hat r$ of \SIB: 19/63 within $\pm$10\,\% (median $-$25\,\%; the estimator failed on one crop). The GT
+radius is used for diagnosis only.}
+\label{fig:scale}
+\end{figure}
+
+\subsection{BA-TOS-SF: a scale-free pipeline}
+\label{sec:sf}
+
+\SF{} keeps the structure of BA-TOS (ToS-MIN candidates, boundary rejection, internal markers, safeguard, watershed)
+and changes where its constants come from.
+
+\textbf{Granulometric scale.} The grain radius $\rg$ is the mode of the pattern spectrum \citep{maragos1989} of the
+specimen foreground: binary openings by exact Euclidean balls of radius $r = 2,\ldots,40$ (computed with EDTs) and
+$\rg = \arg\max_r \mathrm{PS}(r)$, with $\mathrm{PS}(r) = V(r) - V(r{+}1)$. The foreground is estimated in two passes:
+a first Otsu foreground (with holes filled) gives $r_0$; the specimen is the largest component of its closing by a
+ball of radius $2r_0$; Otsu is then recomputed on specimen voxels only. The estimator has no free parameter; on all
+12 development crops it returns $\rg = 10$ (GT inscribed radius 10.6), and on all 64 crops it is within
+$\pm$10\,\% of the GT radius (Fig.~\ref{fig:scale}, left).
+
+\textbf{Scaled constants.} With $s = \rg/10$, every constant is classified by its physical dimension and scaled
+accordingly: lengths by $s$, volumes and ToS areas by $s^3$, object counts per crop (such as the candidate
+capacity $K$) by $1/s^3$; dimensionless constants (weights, ratios, percentiles, $\tau_s = 0.35$) are kept. On the
+development crops $s=1$, so every scaled constant equals its published value.
+
+\textbf{Specimen-only statistics and removed guards.} Thresholds that mixed a statistic with ad-hoc corrections are
+replaced by the same statistic computed on specimen voxels, and absolute grey-level guards that never or almost never
+acted are removed (Table~\ref{tab:constants}). The safeguard limits are scaled as $3\max(1,s^3)$ and $4\max(1,s^3)$.
+
+\begin{table}[!htb]
+\centering
+\caption{Constants of the published pipeline (93, as inventoried in the code) and their treatment in \SF, with the
+main replaced rules.}
+\label{tab:constants}
+\small
+\begin{tabular}{p{5.0cm}cc}
+\toprule
+Constants & \SIB & \SF \\
+\midrule
+Fixed in voxels (lengths, volumes, counts) & 43 & 0 (scaled by $s$, $s^3$, $1/s^3$) \\
+Ad-hoc thresholds and rules & 6 & 0 (replaced by rules) \\
+Absolute grey-level guards & 3 & 0 (removed) \\
+Dimensionless (weights, ratios, percentiles) & 41 & 41 (kept) \\
+\midrule
+Scale source & EDT maxima ($\hat r$) & pattern spectrum ($\rg$) \\
+Flatten offset & median$(\mathit{blur} > 0)$ & median$(\mathit{blur} \ge 1)$ \\
+Dark threshold & $\min(\mathrm{Otsu}-10,\ p_{40},\ 135)$ & Otsu on specimen \\
+Safeguard limits $m_v$, $q_v$ & 3, 4 & $3\max(1,s^3)$, $4\max(1,s^3)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Design discipline.} \SF{} was designed on the 12 development crops and on a synthetic scale set (the
+development crops rescaled by factors 0.7, 1.4 and 2.0, i.e.\ 36 additional crops), then frozen (version tag and
+SHA-256 of all executed code) before the held-out crops were read.
+
+\subsection{Parameter audit}
+\label{sec:audit}
+
+The 96 method constants of the published pipeline were perturbed one at a time, typically to half and double their
+value, on all 12 development crops (2,242 completed crop runs). The effect of a constant is the largest absolute change
+in crop-macro F1@0.50; a constant is called influential if the effect exceeds 0.01.
+
+\subsection{Foundation-model baseline}
+
+\CP{} is run with one fixed configuration per model and no fine-tuning or per-crop tuning: 3D mode, Cellpose's own
+scale (no rescaling), default flow smoothing, on a single 8\,GB GPU. The default \texttt{cpsam\_v2} is the main
+baseline; the other three Cellpose~4 models were also evaluated. Cellpose is evaluated in the no-marker mode, and
+\SF{} is reported in the same mode for the comparison. A small sensitivity check (flow smoothing 1 and 2, diameter
+set from $\rg$) was run on the development crops only. The training data documented in the preprint
+\citep{pachitariu2025} contain no micro-CT, granular material or Zenodo 8014905 data. Robustness was tested on three
+crops with additive Gaussian noise (2, 5 and 10\,\% of the grain--air contrast) and $2\times$ downsampling, and on the
+synthetic scale set.
+
+\subsection{Hierarchy as the segmentation object}
+\label{sec:hier}
+
+The previous subsections use the ToS as a \emph{marker source}: the partition itself comes from a watershed. Here
+the hierarchy is the segmentation object: grains are selected nodes and contacts are read from the tree. Two
+hierarchies are tested with the same selection principle, the shape-space extinction of \citet{xu2016}. Both
+methods are GT-free and no parameter was tuned; they were run on the development crops and on the synthetic scale
+set only, and no test crop was read.
+
+\textbf{(a) Shapes of the intensity ToS.} The ToS of a $200^3$ crop is computed with Higra, and its MAX-like nodes
+(nodes brighter than their parent) form the shape space. For each node we compute its volume $V$, its contour area
+$S$ on the 6-adjacency graph, its compactness $36\pi V^2/S^3$, and its contour contrast (mean $|I(u)-I(v)|$ over
+the contour edges). The grainness of a node is
+\begin{equation}
+g = \text{compactness} \cdot \exp\!\left(-\left|\log \frac{V}{\Vg}\right|\right) \cdot \frac{\text{contrast}}{255},
+\qquad \Vg = \tfrac43\pi \rg^3 .
+\end{equation}
+A max-tree of $g$ is built on the shape space; a regional maximum dies when it meets a higher one, and its
+extinction is the volume of its top shape just before the merge. Regional maxima with extinction $\ge \Vg/2$ are
+kept; nested selections (regional maxima of $g$ on a tree can be nested when a dip in $g$ separates them) are
+resolved greedily by extinction, and shapes touching a crop face are rejected. The contact between two selected
+shapes $a$, $b$ is read at their lowest common ancestor (LCA): the voxels of $\mathrm{shape}(\mathrm{LCA}(a,b))$
+outside every selected shape and within 2 voxels of both. Three input images are compared: the BA-TOS selector
+image (\emph{fixflat}), the opening-by-reconstruction image before flattening (\emph{openrec}), and the raw grey
+values stretched to the specimen p1--p99 range (\emph{raw}).
+
+\textbf{Neck diagnostic (oracle, GT-based).} For a GT contact pair $(a, b)$, let $P$ be the LCA of the deepest
+voxels of $a$ and $b$. The pair has a \emph{neck} if the two children of $P$ holding those voxels each contain at
+least 50\,\% of their grain, i.e.\ some grey level separates the two grains before they merge; otherwise it has
+\emph{no neck}, and no node selection can recover the two grains from the tree. We also report the
+\emph{representable} fraction: the fraction of valid GT grains for which some node reaches IoU $\ge 0.5$ (or 0.75).
+These diagnostics depend only on the tree, not on $g$ or the selection.
+
+\textbf{(b) Shapes of the distance function.} The mask is the \SF{} Otsu mask intersected with the specimen, and
+$D$ is its Euclidean distance transform. The geometric hierarchy is the max-tree of $D$ on the 6-adjacency grid:
+its nodes are the \emph{distance cores}, the connected components of $\{D \ge t\}$. A grain appears in it as a core
+(the grain eroded by its neck radius) that separates from its neighbours at the level of the contact neck. For each
+core we compute its inscribed radius $r_{\max} = \max D$, volume, contour area and compactness, and its grainness
+\begin{equation}
+g = \exp\!\left(-\left|\log \frac{r_{\max}}{\rg}\right|\right) \cdot \text{compactness},
+\end{equation}
+an inscribed-radius prior with no volume prior. (1) \emph{Shape space}: cores with
+$V \ge V_{\mathrm{ball}}(\rg/2)$ (an anti-extensive filter; without it, every 1-voxel top of a grain ridge has the
+maximal compactness and becomes a regional maximum). (2) \emph{Extinction} as in (a), with threshold
+$V_{\mathrm{ball}}(\rg/2)$: a maximum must own a core at least as large as a ball of half the grain radius.
+(3) \emph{Nesting}: nested maxima are resolved by higher extinction; the representative core of a selected maximum
+is its largest ancestor containing no other selected maximum (the grain's core just above its neck), so
+representative cores are pairwise disjoint. (4) \emph{Flooding}: instances are obtained by marker-controlled flooding
+of $-D$ inside the mask from all representative cores, which restores the partial-volume shell of the eroded cores.
+(5) \emph{Face rule}: an instance is removed if the reconstruction of its core (the union of the balls $B(x, D(x))$,
+$x$ in the core) reaches a crop face where the foreground continues across it. (6) \emph{Contacts} are the
+6-adjacent instance pairs; the neck radius of a contact is the level of $\mathrm{LCA}(\text{core}_a,
+\text{core}_b)$.
+\emph{Baselines} on the same mask and EDT: the $h$-maxima watershed \citep{burgmann2022} with $h = 0.5\,\rg$, and the
+watershed hierarchy by dynamics of $-D$ \citep{najman1996,grimaud1992} cut at $N = |\text{mask}|/\Vg$ regions.
+The \emph{oracle prompt upper bound} selects, for every GT grain, the largest core with at least 95\,\% of its
+voxels inside that grain, and floods these cores in the same way; the neck test is the one of (a), with cores in
+place of ToS nodes.
+
+% ---------------------------------------------------------------------------
+\section{Preliminary Results}
+
+\subsection{Development crops}
+
+Table~\ref{tab:dev} summarizes the development results. The offset correction alone raises the crop-macro F1@0.50 of
+the ToS route from 0.824 to 0.976 and makes the safeguard unnecessary; \SF{} reaches 0.989 with a minimum of 0.974.
+On the synthetic scale set, \FIX{} collapses when grains are larger (0.750 at $1.4\times$, 0.239 at $2\times$),
+whereas \SF{} holds (0.975 / 0.995 / 0.938 at $0.7$ / $1.4$ / $2.0\times$).
+
+\begin{table}[!htb]
+\centering
+\caption{Development crops (12 EFR crops): F1@0.50, seed-ignore, no size filter. Crop-macro: mean $\pm$ SD (min).}
+\label{tab:dev}
+\small
+\begin{tabular}{lcc}
+\toprule
+Method & Crop-macro F1@0.50 & Pooled F1@0.50 \\
+\midrule
+\SIB, without safeguard & $0.824 \pm 0.367$ (0.012) & 0.912 \\
+\SIB, with safeguard & $0.906 \pm 0.210$ (0.260) & 0.950 \\
+\FIX & $0.976 \pm 0.023$ (0.913) & 0.979 \\
+\SF{} (proposed) & $\mathbf{0.989 \pm 0.008}$ (0.974) & \textbf{0.988} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Held-out test set}
+\label{sec:test}
+
+Table~\ref{tab:test} gives the results on the 52 held-out crops. \SF{} raises the crop-macro F1@0.50 from 0.538
+(\SIB) and 0.575 (\FIX) to 0.912, and the pooled F1@0.50 from 0.700 and 0.752 to 0.921. It never crashes (the other
+two methods crash on 1 and 5 crops) and its safeguard never fires (30 and 13 activations). On the EF and EM
+specimens it reaches 0.974--0.986, while the published method nearly fails on EM (0.303 and 0.432) because of its
+scale estimate. On the large-grained EO specimens \SF{} reaches only 0.754 (Section~\ref{sec:eo}).
+
+\begin{table}[!htb]
+\centering
+\caption{Held-out test set (52 crops of $200^3$, 6 specimens): crop-macro F1@0.50 (mean $\pm$ SD) and pooled
+F1@0.50, seed-ignore, no size filter. $\rg$ / $r_{\mathrm{in}}$: \SF{} scale estimate / GT median inscribed radius
+(diagnostic only).}
+\label{tab:test}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrccccccc}
+\toprule
+ & & & \multicolumn{3}{c}{Crop-macro F1@0.50} & \multicolumn{3}{c}{Pooled F1@0.50} \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-9}
+Specimen & $n$ & $\rg$ / $r_{\mathrm{in}}$ & \SIB & + corr.\ flat. & \SF & \SIB & + corr.\ flat. & \SF \\
+\midrule
+EFR & 12 & 10 / 10.6 & $0.879 \pm 0.223$ & $0.956 \pm 0.048$ & $\mathbf{0.985 \pm 0.011}$ & 0.929 & 0.967 & \textbf{0.985} \\
+EFS &  8 & 10 / 10.6 & $0.882 \pm 0.155$ & $0.968 \pm 0.043$ & $\mathbf{0.974 \pm 0.044}$ & 0.881 & 0.965 & \textbf{0.970} \\
+EMR &  8 & 14 / 14.5 & $0.303 \pm 0.439$ & $0.250 \pm 0.416$ & $\mathbf{0.980 \pm 0.027}$ & 0.393 & 0.371 & \textbf{0.973} \\
+EMS &  8 & 14 / 14.7 & $0.432 \pm 0.465$ & $0.479 \pm 0.474$ & $\mathbf{0.986 \pm 0.020}$ & 0.495 & 0.546 & \textbf{0.983} \\
+EOR &  8 & 15 / 15.3 & $0.293 \pm 0.362$ & $0.238 \pm 0.434$ & $\mathbf{0.754 \pm 0.240}$ & 0.350 & 0.324 & \textbf{0.733} \\
+EOS &  8 & 15 / 15.3 & $0.265 \pm 0.429$ & $0.365 \pm 0.499$ & $\mathbf{0.754 \pm 0.214}$ & 0.311 & 0.455 & \textbf{0.735} \\
+\midrule
+External (5 spec.) & 40 & -- & $0.435 \pm 0.435$ & $0.460 \pm 0.473$ & $\mathbf{0.890 \pm 0.178}$ & 0.585 & 0.635 & \textbf{0.893} \\
+All & 52 & -- & $0.538 \pm 0.437$ & $0.575 \pm 0.465$ & $\mathbf{0.912 \pm 0.161}$ & 0.700 & 0.752 & \textbf{0.921} \\
+\midrule
+\multicolumn{3}{l}{Crops with F1 $<0.90$} & 33 & 25 & \textbf{10} & & & \\
+\multicolumn{3}{l}{Crashes (scored empty)} & 1 & 5 & \textbf{0} & & & \\
+\multicolumn{3}{l}{Safeguard fires} & 30 & 13 & \textbf{0} & & & \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Sensitivity of the published constants}
+
+All 96 constants have a complete ranking; 25 are influential (effect $>0.01$) and 71 are not. The most influential
+are the opening radius factor (effect 0.883) and the flattening $\lambda$ (0.637), followed by the selector's area prior
+and weights (0.417--0.613), the minimum ToS area (0.289) and the absolute dark-threshold cap of 135 (0.229). The two
+most influential constants are exactly the scale-dependent ones that \SF{} derives from $\rg$, and the cap is one of
+the absolute guards it removes.
+
+\subsection{Comparison with Cellpose-SAM}
+\label{sec:cellpose}
+
+Table~\ref{tab:cellpose} compares \SF{} with \CP{} under the no-marker evaluation. \CP{} reaches 0.998 crop-macro
+F1@0.50 on both splits and is above 0.98 on every specimen; no crop is below 0.90 (10 for \SF). The four Cellpose~4
+models agree within 0.002, the development sensitivity check leaves the score unchanged (0.997--0.999), and the
+documented model gives the same result, so the result is not an artefact of one checkpoint, one setting, or data
+leakage. The gap is concentrated on EO (0.996--0.998 vs 0.727--0.735).
+
+\begin{table}[!htb]
+\centering
+\caption{\CP{} (\texttt{cpsam\_v2}, default settings) vs \SF: crop-macro F1@0.50, no-marker evaluation, no size
+filter. mIoU: mean IoU of matched grains (test).}
+\label{tab:cellpose}
+\small
+\begin{tabular}{lccc}
+\toprule
+Scope & $n$ & \CP & \SF \\
+\midrule
+Development (EFR) & 12 & \textbf{0.998} & 0.979 \\
+Test EFR / EFS & 12 / 8 & \textbf{0.999} / \textbf{0.999} & 0.977 / 0.964 \\
+Test EMR / EMS & 8 / 8 & \textbf{0.998} / \textbf{0.999} & 0.966 / 0.970 \\
+Test EOR / EOS & 8 / 8 & \textbf{0.996} / \textbf{0.998} & 0.735 / 0.727 \\
+Test, all & 52 & $\mathbf{0.998 \pm 0.004}$ & $0.896 \pm 0.168$ \\
+Test pooled (TP / FP / FN) & 8,614 & \textbf{0.998} (8613 / 32 / 1) & 0.907 (7437 / 354 / 1177) \\
+Test mIoU@0.50 & & 0.899 & \textbf{0.902} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Robustness.} Table~\ref{tab:robust} shows that \CP{} is essentially insensitive to added noise and
+downsampling, whereas \SF{} collapses at 5\,\% noise on all three crops: noise multiplies small dark extrema, which
+saturate the ToS candidate capacity (surviving ToS markers on crop04: 396, 374, 78, 5 from clean to 10\,\%). On
+the synthetic scale set \CP{} scores 1.000 / 0.999 / 0.963 at $0.7$ / $1.4$ / $2.0\times$ and \SF{} 0.972 / 0.979
+/ 0.900 (no-marker mode).
+
+\begin{table}[!htb]
+\centering
+\caption{Robustness, F1@0.50 (no-marker mode). Noise: additive Gaussian, $\sigma$ in \% of the grain--air contrast;
+$0.5\times$: $2\times2\times2$ block-mean downsampling, predictions upsampled and scored on the original GT.}
+\label{tab:robust}
+\small
+\begin{tabular}{llccccc}
+\toprule
+Crop & Method & clean & 2\,\% & 5\,\% & 10\,\% & $0.5\times$ \\
+\midrule
+\multirow{2}{*}{EFRGP01\_00\_crop04} & \CP & 1.000 & 1.000 & 1.000 & 1.000 & 1.000 \\
+ & \SF & 0.980 & 0.912 & 0.127 & 0.000 & 0.662 \\
+\multirow{2}{*}{EORGP01\_00\_test01} & \CP & 0.980 & 0.980 & 0.977 & 0.977 & 0.985 \\
+ & \SF & 0.544 & 0.685 & 0.062 & 0.000 & 0.979 \\
+\multirow{2}{*}{EORGP01\_00\_test04} & \CP & 1.000 & 1.000 & 1.000 & 0.990 & 1.000 \\
+ & \SF & 0.985 & 0.941 & 0.000 & 0.000 & 0.976 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Boundaries.} On grains matched by both methods, \CP{} has a systematic $\approx$1-voxel outward bias
+with a median volume error of $+11.7\,\%$ on crop04 and $+9.4\,\%$ on
+EORGP01\_00\_test01. \SF{} is centred nearer zero on crop04 (median $-3.7\,\%$) and its matched IoU on the test set
+is slightly higher (0.902 vs 0.899), but it has a heavy over-volume tail (46 of 259 grains above $+20\,\%$ on
+crop04), so its mean shape errors are worse; a 1-voxel erosion of the Cellpose masks raises its test mIoU to 0.917.
+
+
+\subsection{The EO limitation: candidate capacity}
+\label{sec:eo}
+
+The low EO scores are not a scale-estimation error ($\rg = 15$ for $r_{\mathrm{in}} = 15.3$). They come from the
+candidate capacity: the number of ToS-MIN candidates is capped at $1800/s^3$, i.e.\ 533 at $s = 1.5$, and the cap is
+reached on every test crop. On the interior EO crops this leaves 0.35 ToS markers per grain (about 0.6 elsewhere),
+so roughly a third of the grains receive no marker and are merged with a neighbour or missed. Downsampling
+EORGP01\_00\_test01 by 2 brings its grains back under the cap and its F1 from 0.544 to 0.979
+(Table~\ref{tab:robust}), and noise, which saturates the cap with spurious extrema, produces the same collapse.
+Raising the capacity alone over-segments, so it must be coupled to a rule that keeps one marker per grain: a
+limitation of intensity extrema as markers, which motivates the next two subsections.
+
+\subsection{Grains and contacts as shapes of the intensity ToS}
+\label{sec:res6b}
+
+Table~\ref{tab:tos} and Fig.~\ref{fig:tos} report the intensity-hierarchy method of Section~\ref{sec:hier}(a). On
+the fixflat selector image, no ToS node matches any of the 2,808 development grains at IoU $\ge 0.5$: the
+high-pass flattening that makes good markers turns grains into bright rims (median 195) around a darker interior
+(152), and the rims of touching grains join. On the openrec and raw images about 10\,\% of grains have such a node,
+none at IoU $\ge 0.75$ (median best-node IoU 0.36), and the two images give almost the same tree (0.0--0.9\,\% of
+voxel pairs ordered differently, against 38--40\,\% for fixflat). The selection therefore scores 0.000 and
+$\approx$0.10, against 0.979 for \SF{} under the same protocol. The ToS contacts are correct when they fire
+(precision 1.000) but almost never fire (recall 0.006), while the label adjacency of \SF{} gives precision 0.970 and
+recall 0.926.
+
+\begin{table}[!htb]
+\centering
+\caption{Grains and contacts as ToS shapes on the 12 development crops (2,808 valid grains, 10,149 GT contact
+pairs); no-marker mode, no size filter. Representable: grains with some ToS node at IoU $\ge 0.5$ (oracle ceiling).
+No-neck: fraction of GT contact pairs that no grey level separates (range over crops). Contact P / R against GT
+6-adjacency.}
+\label{tab:tos}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+Image & Macro F1@0.50 & F1@0.75 & Pooled TP / FP / FN & Representable & No-neck & Contacts P / R \\
+\midrule
+fixflat (selector) & $0.000 \pm 0.000$ & 0.000 & 0 / 1,756 / 2,808 & 0 (0.000) & 1.000 (1.00--1.00) & -- / 0.000 \\
+openrec & $0.099 \pm 0.060$ & 0.000 & 273 / 2,040 / 2,535 & 279 (0.099) & 0.870 (0.70--0.97) & 1.000 / 0.006 \\
+raw & $0.101 \pm 0.057$ & 0.000 & 277 / 2,085 / 2,531 & 282 (0.100) & 0.869 (0.70--0.97) & 1.000 / 0.006 \\
+\midrule
+\SF{} (no-marker) & $0.979 \pm 0.011$ & 0.977 & 2,711 / 25 / 97 & -- & -- & 0.970 / 0.926 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.80\textwidth]{tos_shapes_three_images_crop04.png}
+\caption{EFRGP01\_00\_crop04, $z=100$. Top: the three ToS input images with GT boundaries (red). Bottom: selected
+ToS shapes. On fixflat the shapes are thin rim fragments; on openrec and raw they are speckled interior cores, and
+many grains receive no shape. F1@0.50 on this crop: 0.000 / 0.242 / 0.241.}
+\label{fig:tos}
+\end{figure}
+
+The oracle diagnostics show that the selection rule is not the limit: 87\,\% of the touching pairs have no
+grey-level neck (70--97\,\% per crop), so even a perfect selector would be capped at about 10\,\%. Necked and
+non-necked pairs merge at the same median grey level (218 / 219 on openrec); what differs is the grain just below
+that level, one shape in necked pairs (about 57\,\% of the grain) but fragments in non-necked ones (about 2.5\,\%):
+the micro-CT texture (noise, inner pores) is as strong as the neck. Where a neck exists, the separating level also
+removes the $\approx$2-voxel partial-volume shell, so shapes are cores, never full grains. On the synthetic scale
+set fixflat scores 0.000 at every factor and openrec at most 0.218. An intensity hierarchy is a good marker source,
+the role it has in BA-TOS, but not a partition of touching grains.
+
+\subsection{Grains and contacts as shapes of the distance function}
+\label{sec:res6c}
+
+Table~\ref{tab:edt} reports the geometric hierarchy of Section~\ref{sec:hier}(b) on the development crop
+EFRGP01\_00\_crop04 (272 valid grains, 974 GT contact pairs). The diagnostics reverse those of the ToS: every
+grain has a pure core (272 of 272) and every contact pair has a neck (no-neck 0 of 974). No single core matches a
+grain at IoU $\ge 0.5$ (median best-core IoU 0.28), since cores are grains eroded by their neck radius; flooding
+restores the grains, and flooding the oracle cores reaches F1 = 1.000 at all three IoU thresholds (mean matched IoU
+0.932), with contacts at precision 0.984 and recall 0.998. The hierarchy therefore contains a complete,
+contact-separated description of the crop.
+
+\begin{table}[!htb]
+\centering
+\caption{Distance-function hierarchy on EFRGP01\_00\_crop04 (272 valid grains, 974 GT contact pairs); no-marker
+mode, no size filter. Split: GT grains covered by more than one instance. Contacts P / R against GT 6-adjacency.
+The oracle uses GT and is an upper bound, not a method.}
+\label{tab:edt}
+\setlength{\tabcolsep}{4pt}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Method & F1@0.50 & TP / FP / FN & F1@0.75 & Split & Contacts P / R \\
+\midrule
+EDT shapes, flooded (proposed) & 0.958 & 250 / 0 / 22 & 0.958 & 0 & 0.981 / 0.905 \\
+\quad without face rule & 1.000 & 272 / 0 / 0 & 1.000 & -- & -- \\
+\quad face rule on flooded instance & 0.852 & -- & 0.852 & -- & -- \\
+\quad unpruned shape space & 0.425 & -- & 0.361 & -- & -- \\
+$h$-maxima WS ($h = 0.5\,\rg$) & 0.840 & 242 / 62 / 30 & 0.760 & 39 & 0.961 / 0.736 \\
+Dynamics WS cut at $N$ & 0.410 & 204 / 520 / 68 & 0.239 & 199 & 0.950 / 0.467 \\
+\SF{} (no-marker) & 0.980 & 263 / 2 / 9 & 0.972 & -- & 0.964 / 0.928 \\
+\midrule
+Oracle prompt upper bound & 1.000 & 272 / 0 / 0 & 1.000 & 0 & 0.984 / 0.998 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The GT-free selection reaches F1@0.50 = 0.958 with no false positive and no split grain; its score is identical at
+IoU 0.75 (mean matched IoU 0.932), and its contacts have precision 0.981 and recall 0.905, close to \SF{} (0.964 /
+0.928). It clearly outperforms the two classical readings of the same distance map: the $h$-maxima watershed (0.840,
+39 split grains) and the dynamics hierarchy cut at the expected number of grains (0.410, 199 split grains). The
+median neck radius of the detected contacts is 4.1 voxels. The run takes 83\,s per crop on a CPU (55\,s for the
+method) with a peak memory of 7.8\,GB.
+
+\textbf{Discussion: selection, not the tree, is the limit.} All 22 missed grains come from the face rule: without
+it, the same selection reaches 1.000 on this crop (face-cut instances then fall on excluded GT and are ignored by
+the protocol), and with the face rule applied to the flooded instance instead of
+the core reconstruction it drops to 0.852. Likewise, the shape-space pruning is decisive (0.425 without it). In
+the ToS, the ceiling was 10\,\% whatever the selection; in the distance hierarchy the ceiling is 100\,\%, and every
+remaining error is a selection or boundary-handling decision that can be studied on its own. Three caveats are
+essential. First, this is one development crop; the run on the remaining development crops and on the synthetic
+scale set is in progress, and no claim on the test set is made. Second, \SF{} is still higher on this crop (0.980
+vs 0.958), and Cellpose-SAM remains the accuracy reference. Third, the geometric hierarchy depends on the
+foreground mask; it will inherit any mask error, including at noise levels where the Otsu mask degrades. What the
+hierarchy provides that a learned model does not is therefore not a higher score: it is an explicit object in which
+every instance is grown from a node, every contact is an LCA with a measured neck radius, the oracle ceiling can be
+computed, and the gap to it can be attributed to individual selection rules.
+
+% ---------------------------------------------------------------------------
+\section{Directions for TCC II}
+
+The distance-function method will be run on all development crops and the synthetic scale set, with two open
+design points (the face rule, which causes every remaining error on crop04, and a per-node scale in the grainness
+prior for wide grain-size distributions), then frozen and evaluated on a second held-out set never used for design.
+On full volumes, the tiled design fixed for \SF{} (cores of $160^3$, halo $\lceil 2\rg\rceil$, centroid ownership,
+IoU stitching with orphan rescue; F1@0.50 = 0.865 on a $600^3$ smoke test with 6,005 valid grains) will be reused;
+contacts will be compared with the authors' contact lists and grain correspondences between scans \texttt{00} and
+\texttt{01} with their tracking files, which tests the segmentation on downstream tasks rather than overlap alone.
+With the coauthors, we will state the topological properties of the selected shapes (simply connected instances,
+adjacency given by the LCA), building on the topological ToS \citep{passat2022,mendesforte2025}, analyse invariance
+to contrast and scale, and compare per-grain morphological descriptors with the GT.
+
+% ---------------------------------------------------------------------------
+\section{Schedule for TCC II}
+
+\emph{This section is part of the checkpoint only and is removed in the final text.}
+
+\begin{table}[H]
+\centering
+\caption{Schedule for TCC~II (February--June 2027).}
+\label{tab:schedule}
+\small
+\begin{tabular}{lp{11.6cm}}
+\toprule
+Month & Activities \\
+\midrule
+Feb 2027 & Distance-function shapes on all development crops and the synthetic scale set; face rule and per-node
+scale; freeze (tag and code hashes); cut and evaluate test set 2 (unseen). \\
+Mar 2027 & Contacts against the authors' ContactPoint lists on full volumes; full-volume runs on the six specimens;
+grain tracking $00 \to 01$ against the authors' tracking files. \\
+Apr 2027 & Topological guarantees (simply connected instances, adjacency via the LCA) with the coauthors;
+invariance analysis (contrast, scale); morphological descriptors. \\
+May 2027 & Writing (journal article and monograph), figures, reproducibility package. \\
+Jun 2027 & Defense preparation and submission. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{apalike}
+\bibliography{references}
+
+\end{document}

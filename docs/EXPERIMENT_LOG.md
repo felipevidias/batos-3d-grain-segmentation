@@ -882,3 +882,29 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   separating levels erode the partial-volume rim). Grains/contacts need a geometric partition (SF's distance
   watershed); the ToS is a marker source. Untested follow-up: the oracle ceiling of a geometric (EDT) hierarchy.
 - all_runs.csv: 108 rows phase6b_tos_shapes_{v4,v4_openrec,v4_raw}/<crop>. raw ran on dev only (as requested).
+
+## 2026-12-09 — Phase 6c crop04 evaluation (single crop) and TCC checkpoint 6 article
+
+- Phase 6c state: `scripts/run_edt_shapes.py` output exists for 6 dev crops (`EFRGP01_00_*`, `runs/edt_shapes/v4edt`)
+  and the unpruned variant for 12 (`v4edt_all`); no run process is active; `results/edt_shapes/` and
+  `docs/EDT_SHAPES.md` do not exist yet. The dev + synthetic run is still to be completed.
+- Evaluated crop04 only, without aggregation (nothing written to `results/` or `all_runs.csv`):
+  `C:\BA_TOS_DATA\envs\batos-py312\Scripts\python.exe scripts/evaluate_edt_shapes.py --sets dev --only EFRGP01_00_crop04 --workers 1 --no-aggregate`
+  → `C:\BA_TOS_DATA\runs\edt_shapes\eval\EFRGP01_00_crop04.json`. No-marker mode, fraction 0.50, size filter off.
+  272 valid GT grains, 974 GT contact pairs.
+  - v4edt (flooded, face rule on the core reconstruction): F1@0.50 0.958 (TP 250 / FP 0 / FN 22), identical at
+    0.25 and 0.75, mIoU 0.932; seeded / split 250 / 0. Contacts vs GT 6-adjacency P 0.981 / R 0.905 (881 of 898
+    counted); vs authors' list P 0.628 / R 0.911.
+  - Variants: no face rule 1.000 (272/0/0); face rule on the flooded instance 0.852; unpruned shape space 0.425
+    (0.361 @0.75); raw cores 0.000 @0.50.
+  - Baselines: h-maxima WS (h = 0.5 r_granulo) 0.840 (242/62/30, @0.75 0.760, 39 split, contacts P 0.961 / R 0.736);
+    dynamics cut at N 0.410 (204/520/68, @0.75 0.239, 199 split, contacts 0.950 / 0.467).
+  - SF (v3) no-marker 0.980 (263/2/9, @0.75 0.972; contacts 0.964 / 0.928); seed-ignore 0.985.
+  - Oracle (GT-based upper bound): every valid grain has a pure (≥ 95 %) core (272/272); no-neck 0/974; no single
+    core at IoU ≥ 0.5 (median best-core IoU 0.282); oracle flood 1.000 at .25/.50/.75 (mIoU 0.932), contacts
+    P 0.984 / R 0.998.
+  - Median neck radius of detected contacts 4.12 voxels; runtime 83.1 s (method 55.2 s), peak 7.8 GB.
+- TCC checkpoint 6 (EN): `paper/tcc_pc6/TCC_Ponto_Controle_6_EN.{tex,pdf}`, from PC4. New abstract, research
+  question and TCC II thesis, literature (shape spaces, hierarchical watersheds/saliency, contacts), §3.6
+  (hierarchy as the segmentation object), §4.6 (6b, from docs/TOS_SHAPES.md), §4.7 (6c crop04, numbers above),
+  schedule for TCC II. PC4 figures 2, 3 and 5 dropped for length (their numbers stay in the text).
