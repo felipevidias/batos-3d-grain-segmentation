@@ -1,0 +1,219 @@
+\documentclass[aspectratio=169]{beamer}
+
+%%% 1 => show slide number
+%%% 0 => hide slide number
+\def\insertpagenumber{1}
+
+\title[Contribution map]{Where does BA-TOS contribute?\\[4pt]{\LARGE Problem, solution space, gaps}}
+\date{December 2026}
+\author[Felipe Vilhena Dias]{Felipe Vilhena Dias\\Zenilton K. G. Patroc\'inio Jr. -- Nicolas Passat -- Yukiko Kenmochi -- Silvio Jamil F. Guimar\~aes}
+\institute[]{}
+
+\makeatletter
+\def\input@path{{./general/}{./presentations/}}
+\graphicspath{{./general/}{../figs/journal/}{../figs/}}
+\makeatother
+
+\newcommand{\pathtodir}{./presentations/felipe/batos/}
+
+\input{./general/ppginf-preamble.tex}
+\input{./general/sj-commands.tex}
+
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{adjustbox}
+\usetheme{pucvirtual}
+
+\setbeamertemplate{navigation symbols}{}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+
+\newcommand{\SF}{BA-TOS-SF}
+\newcommand{\rg}{r_{\mathrm{granulo}}}
+\newcommand{\src}[1]{\par\vfill{\tiny\color{gray}#1}}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+% 1
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 2
+\begin{frame}{Segmentation is a measuring instrument}
+\centering
+\includegraphics[width=0.92\linewidth,height=0.52\textheight,keepaspectratio]{cm2_measurement_errors.png}
+\vspace{0.1cm}
+\footnotesize
+\begin{itemize}
+  \item Goal: per-grain volume, shape, contacts and displacement from granular micro-CT [1--3].
+  \item A merge is not ``one FN'': it doubles a volume, deletes a contact and breaks tracking of two grains.
+  \item A detector with F1 $= 1$ can still bias every volume: report detection, shape/boundary and contacts separately.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 3
+\begin{frame}{Solution space: five families}
+\centering
+\includegraphics[width=0.86\linewidth,height=0.62\textheight,keepaspectratio]{cm3_solution_landscape.png}
+\footnotesize
+\begin{itemize}
+  \item Watershed [4, 5] $\rightarrow$ post-correction [6, 7] $\rightarrow$ supervised 3D nets [8] $\rightarrow$
+        foundation / promptable models [9--12].
+  \item Recent work moves to GPU and training; the hierarchical family (BA-TOS [16], \SF, 6c) stays on CPU.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 4
+\begin{frame}{The common weak link: EDT maxima + voxel constants}
+\centering
+\includegraphics[width=0.84\linewidth,height=0.60\textheight,keepaspectratio]{cm4_weak_link.png}
+\footnotesize
+\begin{itemize}
+  \item Watershed [4, 5], ReplaySAM [11] and Self-Validated Learning [12] all derive markers or prompts from
+        distance maxima with $h$ or radius constants in voxels.
+  \item That box is where this work plugs in: scale-free markers (\SF) or nodes of a distance hierarchy (6c).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 5
+\begin{frame}{The gaps the literature itself names}
+\centering
+\includegraphics[width=\linewidth,height=0.55\textheight,keepaspectratio]{cm5_gaps.png}
+\footnotesize
+\begin{itemize}
+  \item Small particles: ReplaySAM Dice 0.46 [11]; SAM matches 74\,\% vs 89\,\% for advanced watershed [12].
+  \item Cost: 24--41 GPU-hours per volume for ReplaySAM [11]; [12] argues for CPU methods.
+  \item No method reports contacts or a per-grain confidence as part of the segmentation.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 6
+\begin{frame}{Contributions 1--2: one GT-free scale, 0.54 $\rightarrow$ 0.91 held-out}
+\begin{columns}[T,onlytextwidth]
+\column{0.36\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.50\textheight,keepaspectratio]{fig4_scale_estimates.png}\\
+{\tiny $\rg$ vs GT inscribed radius, 52 test crops: ratio 0.94--0.98 on all 6 specimens (Pearson 0.998).\par}
+\column{0.62\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.50\textheight,keepaspectratio]{cm6_heldout_bars.png}\\
+{\tiny Crop-macro F1@0.50, no-marker evaluation for all four methods, no size filter. In seed-ignore evaluation
+\SF{} gets 0.912 (frozen 0.538).\par}
+\end{columns}
+\vspace{0.1cm}
+\footnotesize
+\begin{itemize}
+  \item Crop05 collapse = flattening offset taken over exterior-air plateaux; a one-line GT-free fix restores 0.992 / 0.913.
+  \item All lengths, volumes and counts follow from $\rg$; frozen, then run once on 52 unseen crops of 6 specimens.
+  \item Gap left: EO specimens (0.73--0.74): candidate capacity, not scale.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 7
+\begin{frame}{Contribution 4: honest benchmark vs Cellpose-SAM}
+\begin{columns}[T,onlytextwidth]
+\column{0.42\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{fig5_boundary_contours.png}
+\column{0.56\textwidth}
+\centering
+\scriptsize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lcc}
+\toprule
+\textbf{52 test crops} & \textbf{Cellpose-SAM} & \textbf{\SF} \\
+\midrule
+Detection F1@0.50 (crop-macro) & \textbf{0.998} & 0.896 \\
+Contact recall (6-adjacency) & \textbf{0.998} & 0.801 \\
+Noise 5\,\% (crop04) & \textbf{$\geq$ 0.99} & 0.127 \\
+Volume error (mean) & +9.8\,\% & +12.8\,\% \\
+Volume error (median $|\cdot|$) & 9.9\,\% & \textbf{6.4\,\%} \\
+HD95 (voxels) & \textbf{1.08} & 6.51 \\
+Runtime per $200^3$ crop & 30 s & 397 s \\
+Hardware / training & GPU, pretrained & \textbf{CPU, none} \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\vspace{0.15cm}
+\raggedright
+\footnotesize
+\begin{itemize}
+  \item Cellpose-SAM: systematic $\sim$1-voxel dilation; \SF: smaller typical error, heavy tails.
+  \item In strict mode (face grains counted) the ranking flips: pooled 0.586 vs 0.776 --- protocol matters.
+\end{itemize}
+\end{columns}
+\src{Sources: results/cellpose/REPORT.md; no-marker evaluation; shape errors on grains matched by both methods.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 8
+\begin{frame}{Contributions 5--6: intensity vs distance hierarchy}
+\begin{columns}[T,onlytextwidth]
+\column{0.58\textwidth}
+\centering
+{\footnotesize\textbf{6b: intensity Tree of Shapes as the object}}\\[2pt]
+\includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{tos_shapes_three_images_crop04.png}\\
+\scriptsize
+\begin{itemize}
+  \item Oracle: only 10\,\% of grains (279 / 2,808) are a ToS shape at IoU $\geq$ 0.5, none at 0.75.
+  \item 87\,\% of contacts have no grey-level neck; ToS contact recall $\leq$ 0.006.
+\end{itemize}
+\column{0.40\textwidth}
+\centering
+{\footnotesize\textbf{6c: distance hierarchy as the object}}\\[2pt]
+\includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{cm8_6c_crop04.png}\\
+\scriptsize
+\begin{itemize}
+  \item Oracle 1.000; GT-free \textbf{0.958} (0 FP), contacts P 0.98 / R 0.90.
+  \item h-maxima watershed 0.840, \SF{} 0.980 on the same crop.
+\end{itemize}
+\end{columns}
+\src{EFRGP01\_00\_crop04, $z = 100$. 6c: one colour per instance; face-touching instances are removed by the face rule.
+6c is a single-crop result, not yet aggregated. Sources: docs/TOS\_SHAPES.md; docs/EXPERIMENT\_LOG.md (2026-12-09).}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 9
+\begin{frame}{What to improve, in order}
+\centering
+\includegraphics[width=0.95\linewidth,height=0.62\textheight,keepaspectratio]{cm9_roadmap.png}
+\footnotesize
+\begin{itemize}
+  \item Finish 6c on dev, freeze, test once on the unseen test set 2.
+  \item If \SF/6c hold where Cellpose-SAM breaks at low resolution, that is the journal claim; if not, the paper is a
+        benchmark + measurement-bias study.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 10
+\begin{frame}{Thesis statement for the journal version}
+\normalsize
+Per-particle measurement from granular micro-CT is limited less by detection, which learned models such as
+Cellpose-SAM now nearly saturate, than by how the separation between touching grains is decided --- the marker or
+prompt step shared by watershed and foundation-model pipelines, which rests on voxel constants and ignores contacts.
+We show that intensity hierarchies cannot supply this separation (87\,\% of contacts have no grey-level neck),
+that a published hierarchical method's failures came from a diagnosable artefact and voxel constants
+(held-out F1@0.50 0.54 $\rightarrow$ 0.91 on six specimens, CPU, no training), and that a \textbf{distance
+hierarchy} yields instances, contact surfaces and per-grain confidence from one structure (oracle 1.000;
+0.958 GT-free on a first crop), usable directly or as prompts for foundation models.
+
+\vspace{0.2cm}
+\begin{block}{Open question for the advisor}
+\footnotesize
+\begin{itemize}
+  \item \textbf{Venue:} which journal fits this framing?
+  \item \textbf{Coauthors:} who joins, and who leads the topological guarantees for the distance hierarchy?
+\end{itemize}
+\end{block}
+\end{frame}
+
+\end{document}
