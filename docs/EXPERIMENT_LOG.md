@@ -981,3 +981,17 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   although 20 % of the grains at AR ≥ 2 have ≥ 2 EDT maxima at h = 1. Its mIoU falls with AR (0.94 → 0.76–0.83), tracking the
   recall of the inherited Otsu mask (r = 0.998), not selection.
 - SF: no output on 48/110 packs (all 40 pairs packs in the frozen EDT-Otsu matched-count control). Cellpose-SAM: F1 1.000 on 110/110.
+
+## 2026-12-17 — Phase 6c campaign, E2 step 4: why 6c fails on the synthetic packs (no change applied)
+
+- `scripts/diagnose_synth_6c.py` → `results/synth_shapes/diagnosis_{pairs,bimodal,giant}.csv`; REPORT §5–6.
+- Pairs w/r ≥ 0.6: each sphere's own node above the neck saddle holds 12–229 voxels, below the shape-space floor v_grain/8 =
+  382, so it is pruned before extinction and the pair node wins (480/480 merged). w/r ≤ 0.4: 350–1100 voxels, no merge.
+- Bimodal: one GT-free r_granulo per pack (6 or 13). At 13 the floor (1150) prunes every r = 7 grain (0/1314 with a core). At 6
+  selection is right (1497/1498 grains with one core), but the inherited openrec/Otsu mask covers 44 % / 70 % of small / large
+  grains → IoU < 0.5.
+- Two collapsed packs (ellipsoid_ar1_s0_core, ellipsoid_ar1p3_s3_nocore): a percolating node (about 120–140 v_grain, g 0.0007) is a local
+  g maximum with extinction = its volume, so it is accepted first and discards 840 and 991 maxima. Seen in 2/110 synthetic runs, 0/75 real.
+- Ellipsoids: no split up to AR 2.5.
+- Proposed (not applied): an EDT-dynamics criterion instead of the volume floor on nodes; a multi-mode scale prior; a volume
+  ceiling (or g-first ordering) against giant nodes. Each needs dev-only validation before test use.
