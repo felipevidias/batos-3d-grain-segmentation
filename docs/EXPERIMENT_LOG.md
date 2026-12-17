@@ -908,3 +908,26 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   question and TCC II thesis, literature (shape spaces, hierarchical watersheds/saliency, contacts), §3.6
   (hierarchy as the segmentation object), §4.6 (6b, from docs/TOS_SHAPES.md), §4.7 (6c crop04, numbers above),
   schedule for TCC II. PC4 figures 2, 3 and 5 dropped for length (their numbers stay in the text).
+
+## 2026-12-17 — Phase 6c campaign, E1 steps 1–3: dev set complete, face rule changed, hole filling confirmed
+
+- State found: 4/12 dev crops complete in `runs/edt_shapes/v4edt` (EFRGP01_00_crop02–05; crop06 and crop07 held only
+  mask.tif and were deleted), not 6/12; `results/edt_shapes/` did not exist. The 4 were kept, the other 8 run with
+  `scripts/run_phase6c.py --set dev --workers 6 --ram-gb 14` → `runs/edt_shapes/v4edt_keepface`; 0 failures.
+- Memory: 6c peaks at 7.8 GB with the h-max and dynamics baselines, 4.3 GB without (`--no-baselines`). The driver admits
+  jobs by summed expected peak, so at most 3 run at once within 14 GB, whatever `--workers` says.
+- Face rule (`batos_v4.edt_shapes --face-rule flag`, new default; `reject` = old): face-cut instances are kept and
+  flagged; evaluate_v2 decides what is scored (seed-ignore with the 6c cores as seeds, and the common no-marker mode).
+  GT is not used in the segmentation. crop04 rerun: FN 22 → 0, TP 272, FP 0, in both modes. The labels before the rule
+  and the cores of the 2026-12-03 crop04 run are bit-identical to the rerun, so the kept crops need no rerun.
+- Hole filling: the mask already does closing → binary_fill_holes → size filter before the EDT (SF's
+  clean_bright_otsu_mask). Dev: 0 enclosed holes left in 12/12 masks; of the deep grain voxels (≥ 3 voxels from the GT
+  boundary) that raw Otsu misses, about 95 % are recovered; ≤ 0.1 % stay off the mask (open to the pore space). No change.
+- Dev result (`scripts/evaluate_phase6c.py`, `results/edt_shapes/real/`), no-marker mode: 6c 2808/0/0 (TP/FP/FN),
+  F1@0.50 and @0.75 = 1.000 on every crop; mIoU 0.918, HD95 3.19 (SF 0.978 / 0.917 / 4.59; cpsam_v2 0.998 / 0.886 / 1.04).
+- Checks of the perfect score (crop04): the method reads no label file; prediction of another crop scores 0.026 and an
+  8-voxel shift 0.018. Caveat: an EDT watershed on the GT's own foreground (seeds = GT grain centres) reproduces 98.9 %
+  of GT voxels and 95.4 % at grain interfaces, which is compatible with the reference itself being an EDT watershed. Its
+  production is undocumented here; agreement with it may favour EDT methods. The face rule was changed after seeing dev
+  results; dev numbers are therefore development numbers.
+- The method is frozen at this commit before any of the 52 test crops is processed by 6c.
