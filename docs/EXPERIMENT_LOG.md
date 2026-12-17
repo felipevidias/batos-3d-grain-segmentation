@@ -942,3 +942,15 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   ellipsoid = its 0.2-scaled copy. `ellipsoid_ar1` repeats `spheres` with other seeds.
 - Density 0.55 for every pack. A first trial at 0.58 left 8 % residual overlap at AR 2.5 (others < 0.5 %), which would
   have mixed aspect ratio with neck size; at 0.55 all 35 packs converge below 0.5 %. Non-convergence is now an error.
+
+## 2026-12-17 — Phase 6c campaign, E1 steps 4–5: 52 held-out crops
+
+- `scripts/run_phase6c.py --set test --workers 6 --ram-gb 14` (code d17a969): 52/52, 0 failures, ≤ 3 jobs at once, 31–47 s per
+  crop for 6c plus about 1.5 min of openrec prep. Then `scripts/evaluate_phase6c.py --set dev test`.
+- Test, no-marker F1@0.50 crop-macro: 6c 0.994 ± 0.008, SF 0.896 ± 0.168, cpsam_v2 0.998 ± 0.004. Pooled TP/FP/FN: 8534/2/80,
+  7437/354/1177, 8613/32/1. 6c seed-ignore 8611/2/3. mIoU 0.911 / 0.902 / 0.899 and HD95 5.98 / 7.47 / 1.11 (macro).
+  Contacts vs GT 6-adjacency P/R: 0.938/0.979, 0.930/0.801, 0.962/0.998.
+- Protocol finding (`scripts/check_full_object_iou.py`): evaluate_v2 masks excluded GT out of the IoU, which hides merges with
+  face-cut grains. Test grains whose instance also covers ≥ 50 % of an excluded grain: 6c 2051/8614, SF 2729, cpsam_v2 45.
+  Whole-object recall @0.50 / @0.75: 6c 0.982 / 0.830, SF 0.843 / 0.669, cpsam_v2 1.000 / 0.999. Affects the published SF
+  protocol as well. No code or protocol changed. Report: `results/edt_shapes/real/REPORT.md`.
