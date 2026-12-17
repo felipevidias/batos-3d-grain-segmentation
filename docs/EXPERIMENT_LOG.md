@@ -954,3 +954,17 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   face-cut grains. Test grains whose instance also covers ≥ 50 % of an excluded grain: 6c 2051/8614, SF 2729, cpsam_v2 45.
   Whole-object recall @0.50 / @0.75: 6c 0.982 / 0.830, SF 0.843 / 0.669, cpsam_v2 1.000 / 0.999. Affects the published SF
   protocol as well. No code or protocol changed. Report: `results/edt_shapes/real/REPORT.md`.
+
+## 2026-12-17 — Phase 6c campaign, E2 step 2: 6c, BA-TOS-SF and Cellpose-SAM on the 110 synthetic packs
+
+- SF: `scripts/run_synth_shapes_sf.py --workers 6 --ram-gb 9.6` = frozen `batos_v3.pipeline.run_crop(..., "v3")` after
+  `check_freeze()`; 4 packs at once (measured openrec peak 2.3 GB per 128³ pack; first launch with 1.2 GB stopped and
+  restarted). 128 s per pack median. Status: 62 ok, 5 empty, 43 failed. All 40 pairs packs fail in the frozen
+  `edt_otsu` matched-count control (`otsu_edt: only 53 markers after NMS; target=105`, 48 grains in the pack); 3 others
+  fail in `ws_tos`. Gate triggers on 44/70 non-pairs packs. Failed or empty packs are scored as an empty prediction.
+- Cellpose-SAM: `scripts/run_cellpose.py --config configs/cellpose_cpsam_v2.yaml --manifest data/metadata/crops_synth_shapes.csv
+  --set extra --tag synth_shapes_cpsam_v2`, 110/110, 19 s per pack, 1.8 GB VRAM.
+- 6c: `scripts/run_phase6c.py --set synth_shapes --workers 6 --ram-gb 14` (method code d17a969, `--face-rule flag
+  --no-baselines`, unchanged, not tuned): 110 run, 0 failed, 14 s per pack + about 30 s prep. Prep memory estimate in
+  the driver changed to 1.8 GB fixed openrec cost + volume share (the 200³ scaling underestimated 128³ packs).
+- Logs: `C:\BA_TOS_DATA\runs\synth_shapes\{sf,cellpose,6c}.log`.

@@ -6,7 +6,8 @@ GT is never read. Resume-safe: a crop with prep.json / run.json is skipped, an u
 and redone. Dev crops finished on 2026-12-03 (runs/edt_shapes/v4edt) are kept and not rerun: the face rule only
 changes which instances are written, and the evaluator reads their labels_all.tif (same labels, before the rule).
 Memory: at most --workers processes and at most --ram-gb of summed expected peak (measured peaks, 200^3 crop:
-prep 3.7 GB, 6c without baselines 4.4 GB; scaled by volume with a 0.4 GB floor for other sizes).
+prep 3.7 GB, 6c without baselines 4.4 GB; other sizes: 1.8 GB fixed openrec cost + volume share for prep, volume
+share for 6c; measured openrec peak of a 128^3 pack 2.2 GB).
 Batos env: python -I scripts\run_phase6c.py --set dev test --workers 6 --ram-gb 14
 """
 
@@ -101,7 +102,7 @@ def one(c: dict, bud: Budget) -> str:
             if p.exists():
                 shutil.rmtree(p)
             t = time.time()
-            bud.run(PEAK_GB["prep"] * scale, lambda: call("batos_v4.prep", [
+            bud.run(1.8 + (PEAK_GB["prep"] - 1.8) * scale, lambda: call("batos_v4.prep", [
                 "--crop-id", cid, "--gray", c["gray"], "--scale-json", c["sf"] / "00_scale" / "scale.json",
                 "--out", c["prep"]], logs / f"{cid}_prep.log"))
             log(f"{cid} prep {time.time() - t:.0f}s (incl. wait)")
