@@ -931,3 +931,14 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   production is undocumented here; agreement with it may favour EDT methods. The face rule was changed after seeing dev
   results; dev numbers are therefore development numbers.
 - The method is frozen at this commit before any of the 52 test crops is processed by 6c.
+
+## 2026-12-17 — Phase 6c campaign, E2 step 1: synthetic geometric packs
+
+- `scripts/make_synth_shapes.py --workers 4` → `C:\BA_TOS_DATA\crops_synth_shapes\` (110 packs of 128³: 11 conditions × 5 seeds
+  × dark core / no core; both renderings share the geometry). Manifest copy: `data/metadata/crops_synth_shapes.csv`.
+- Choices the request left open: ellipsoids are prolate spheroids (a, b, b); bimodal = equal volume shares (8:1 in
+  number); neck w = radius of the intersection circle; noise 3 % of the grain–pore contrast; grey levels = dev medians
+  (pore 20000, grain 48800), so a core at 40 % of the grain level equals the pore level, as in the real grains; core of an
+  ellipsoid = its 0.2-scaled copy. `ellipsoid_ar1` repeats `spheres` with other seeds.
+- Density 0.55 for every pack. A first trial at 0.58 left 8 % residual overlap at AR 2.5 (others < 0.5 %), which would
+  have mixed aspect ratio with neck size; at 0.55 all 35 packs converge below 0.5 %. Non-convergence is now an error.
