@@ -968,3 +968,16 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   --no-baselines`, unchanged, not tuned): 110 run, 0 failed, 14 s per pack + about 30 s prep. Prep memory estimate in
   the driver changed to 1.8 GB fixed openrec cost + volume share (the 200³ scaling underestimated 128³ packs).
 - Logs: `C:\BA_TOS_DATA\runs\synth_shapes\{sf,cellpose,6c}.log`.
+
+## 2026-12-17 — Phase 6c campaign, E2 step 3: evaluation and report
+
+- `scripts/evaluate_synth_shapes.py --workers 6` (2 min 20 s). Before the final run I added `under_valid` (merges between two
+  valid grains); `under` counts merges with any GT grain, face-cut ones included, which evaluate_v2 does not see (E1
+  finding). The plots now label SF points that had no output. Tables and `REPORT.md` are in `results/synth_shapes/`.
+- F1@0.50 per condition (6c / SF / Cellpose-SAM): spheres 0.99 / 0.18 and 0.00 / 1.00; ellipsoids AR 1.3–2.5 0.99–1.00 apart from
+  one collapsed pack each at AR 1.0 and 1.3 (condition means 0.79 and 0.80); bimodal 0.14 and 0.09 / 0.27 and 0.00 / 1.00; pairs
+  w/r 0.2 and 0.4 1.00 / no output / 1.00; w/r 0.6 and 0.8 0.00 (all 240 grains merged in pairs) / no output / 1.00.
+- Flag: 6c does not split single ellipsoids at any aspect ratio up to 2.5 (0 over-segmented, 0 grains with ≥ 2 cores),
+  although 20 % of the grains at AR ≥ 2 have ≥ 2 EDT maxima at h = 1. Its mIoU falls with AR (0.94 → 0.76–0.83), tracking the
+  recall of the inherited Otsu mask (r = 0.998), not selection.
+- SF: no output on 48/110 packs (all 40 pairs packs in the frozen EDT-Otsu matched-count control). Cellpose-SAM: F1 1.000 on 110/110.
