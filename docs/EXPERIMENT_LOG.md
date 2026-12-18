@@ -1016,3 +1016,11 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 - Diagnosis (α 0.1 runs, `alpha_window_heights.csv`): secondary branch heights of split ellipsoids 0.10–0.29 r_g overlap the heights
   of the smaller sphere of w/r 0.8 pairs (≥ 0.105 r_g); no single threshold separates them.
 - Dev: α 0.1–0.2 keep TP 2807–2808, FP ≤ 1; face-merge instances 450 / 801 (frozen 895). The height selector also removes both collapses.
+
+## 2026-12-17 — Phase 6c fixes, F2: candidate volume cap (beta)
+
+- `--beta B` (cap V ≤ B·V_grain) on the frozen volume selector (variants v_b3, v_b5, v_b8), since F1 chose no α: 12 dev + the 2 collapsed
+  packs, 42 runs, 0 failures → `results/edt_shapes/fixes/grid_f2.csv`.
+- Collapsed packs: F1@0.50 0.025 → 0.981 and 0.012 → 0.991 at every β. Dev: β 5 and 8 bit-identical to frozen on 12/12 crops; β 3 changes 2
+  crops (no metric change). Chosen β = 8 (largest that repairs both packs and leaves dev unchanged).
+- Correction to the F1 report: frozen dev HD95 crop-macro is 3.33; 3.19 is the pooled value from E1.

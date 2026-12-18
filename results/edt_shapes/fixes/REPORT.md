@@ -36,7 +36,7 @@ Synthetic ellipsoids, F1@0.50 mean / over-segmented valid grains / valid grains 
 | a/b = 2.5 | 0.986 / 19 / 29 / 0.794 | 1.000 / 0 / 0 / 0.796 | 0.999 / 0 / 0 / 0.796 | 0.997 / 0 / 0 / 0.796 |
 | collapsed packs (frozen F1 0.025 / 0.012) | 1.000 / 1.000 | 0.991 / 1.000 | 0.981 / 0.984 | 0.971 / 0.961 |
 
-Dev (12 crops; frozen 6c: TP/FP/FN 2808/0/0, crop-macro F1 1.000, mIoU 0.918, HD95 3.19, 895 face-merge instances):
+Dev (12 crops; frozen 6c: TP/FP/FN 2808/0/0, crop-macro F1 1.000, mIoU 0.917, HD95 crop-macro 3.33 (pooled over matched pairs 3.19, the E1 figure), 895 face-merge instances):
 
 | | α = 0.1 | α = 0.2 | α = 0.3 | α = 0.4 |
 |---|---:|---:|---:|---:|
@@ -77,6 +77,31 @@ Side effects seen on the way (for the record, not a reason to choose):
 - On dev, the face-merge instances fall from 895 (frozen) to 450 at α = 0.1 and 801 at α = 0.2, and rise to 1030–1152
   at α = 0.3–0.4. This is consistent with the E1 hypothesis: face-cut grains lose their own core under the volume floor,
   and a low height floor gives it back.
+
+## F2. Upper volume cap on candidates (β)
+
+Change (`--beta B`): candidates with V > B·(4/3)π·r_granulo³ = B·V_grain are removed before extinction. F1 chose no α,
+so the cap was tested on the frozen volume selector (`v_b<β>`), the selector that produced the two collapses. The
+height selector removes them on its own (F1).
+42 runs (3 β × (12 dev + 2 collapsed packs)), 0 failures (`grid_f2.csv`).
+
+| | frozen (no cap) | β = 3 | β = 5 | β = 8 |
+|---|---:|---:|---:|---:|
+| ellipsoid_ar1_s0_core F1@0.50 (instances) | 0.025 (8) | 0.981 (235) | 0.981 (235) | 0.981 (235) |
+| ellipsoid_ar1p3_s3_nocore F1@0.50 (instances) | 0.012 (14) | 0.991 (254) | 0.991 (254) | 0.991 (254) |
+| dev no-marker TP / FP / FN | 2808 / 0 / 0 | 2808 / 0 / 0 | 2808 / 0 / 0 | 2808 / 0 / 0 |
+| dev seed-ignore TP / FP / FN | 2808 / 0 / 0 | 2808 / 0 / 0 | 2808 / 0 / 0 | 2808 / 0 / 0 |
+| dev mIoU / HD95 pooled | 0.917 / 3.19 | 0.917 / 3.19 | 0.917 / 3.19 | 0.917 / 3.19 |
+| dev instances / face-merge instances | 4606 / 895 | 4607 / 894 | 4606 / 895 | 4606 / 895 |
+| dev crops bit-identical to frozen labels | — | 10 / 12 | 12 / 12 | 12 / 12 |
+
+- All three β repair both collapsed packs (F1 0.98 / 0.99). The percolating nodes held about 120–140 V_grain, far
+  above any β tested.
+- β = 5 and β = 8 leave every dev crop bit-identical to the frozen labels, so the cap never binds on dev. β = 3 changes
+  2 dev crops (one more instance in total, one fewer face-merge), with no metric change at the shown precision.
+- **Chosen β = 8:** the largest cap in the grid that repairs both packs and leaves dev unchanged, which keeps the
+  widest margin for grains larger than r_granulo in other crops. The rule was stated here before any test run. With
+  no α chosen, F4 would use `v_b8`, the frozen selector plus the cap.
 
 ## F3. Face-merge metric (extra column, published F1 unchanged)
 
