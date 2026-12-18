@@ -1,0 +1,4 @@
+mode,crops,tp,fp,fn,si_tp,si_fp,si_fn,face_merge_instances,face_merge_excluded,face_merge_gt_valid,vol_macro,volume_fraction_pooled
+padded 20,12,2808,38,0,2808,451,0,11,11,1,0.001973186338430026,0.0020785093849326397
+"padded 20, owned",12,2808,0,0,2808,0,0,10,10,1,0.001971291885034149,0.00207648997457473
+unpadded,12,2808,0,0,2808,0,0,450,450,234,0.11422557907809634,0.11114407495708127
