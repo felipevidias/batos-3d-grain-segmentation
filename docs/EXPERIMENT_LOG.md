@@ -1082,3 +1082,13 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   Convexity fired on 0/6039 test merge nodes.
 - Frozen as 6c-v2: `configs/batos_6c_v2.yaml` (selector + SHA-256 of edt_shapes.py and prep.py), `results/edt_shapes/fixes/6C_V2.md`,
   tag `batos-6c-v2`. all_runs.csv: 52 rows `phase6c_fix_a0.1_b8_s0.93_m0.1vg/<test crop>` upserted (`scripts/upsert_6c_fix_runs.py`).
+
+## 2026-12-18 — 6c-v2 face-merge diagnostic: dev crops padded with 20 voxels of real data (no fix)
+
+- `scripts/face_pad_diagnostic.py --variant a0.1_b8_s0.93_m0.1vg`: 12 dev crops (200³, not 160³ as in the request) re-cut from the full
+  greyscale with a 20-voxel halo (inner block bit-identical to the stored crop), prep rebuilt with the same r_granulo, 6c-v2 unchanged,
+  cut back to 200³ and evaluated as before. One crop at a time (peak 8.5 GB), 52 min. → `results/edt_shapes/fixes/face_pad_*.csv`.
+- Face merges 450 → 11 instances, GT volume fraction 0.111 → 0.002 (−98 %); TP 2808 and FN 0 unchanged, mIoU 0.917 → 0.916. The raw
+  cut-back adds 38 no-marker FPs (451 under seed-ignore): slivers of halo grains (core outside the crop, median 7 voxels inside).
+  With the tiling ownership rule (instance kept only if its core is in the crop; mode 'owned' added to the script), FP 0 / 0 and 10 face merges.
+- Conclusion: the face merges come from the crop face acting as EDT background; a full-volume tiling with halo + core ownership removes them.
