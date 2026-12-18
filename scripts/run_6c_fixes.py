@@ -14,6 +14,8 @@ Evaluation (GT read only here), cached per variant and crop in runs\edt_shapes\f
                >= 2 selected cores, face merges.
 Commands:  run  --variants a0.1 a0.2 --set dev pairs ellipsoids
            eval --variants ... --set ... [--tag NAME]  -> results/edt_shapes/fixes/grid_<tag>.csv
+           pick-convexity --tag f1b (F1b rule: as F1 plus dev FP = FN = 0 at IoU 0.50, as frozen 6c)
+           solidity --variants a0.1_b8_s0.95 --set dev pairs ellipsoids  -> solidity_<variant>.csv (merge nodes vs GT)
            pick-alpha --tag f1   (F1 rule: pairs F1 = 1.00 on every pairs pack and 0 over-segmented ellipsoid grains;
                                   fails loudly if no alpha satisfies both)
 Batos env: python -I scripts\run_6c_fixes.py run --variants a0.1 a0.2 a0.3 a0.4 --set dev pairs ellipsoids
@@ -44,12 +46,14 @@ COLLAPSED = ["ellipsoid_ar1_s0_core", "ellipsoid_ar1p3_s3_nocore"]
 FRAC = dict(rule="fraction", ignore_overlap_threshold=0.50)
 
 
-def parse_variant(v: str) -> tuple[float | None, float | None]:
-    """a<alpha>[_b<beta>] = height selector; v_b<beta> = frozen volume selector with the F2 cap only."""
-    m = re.fullmatch(r"(?:a([0-9.]+)|v)(?:_b([0-9.]+))?", v)
-    if not m or v == "v":
-        raise ValueError(f"variant {v!r} is not a<alpha>[_b<beta>] or v_b<beta>")
-    return (float(m.group(1)) if m.group(1) else None), (float(m.group(2)) if m.group(2) else None)
+def parse_variant(v: str) -> tuple[float | None, float | None, float | None]:
+    """a<alpha>[_b<beta>][_s<solidity>] = height selector (+ cap, + F1b convexity tie-break); v_b<beta> = frozen volume
+    selector with the F2 cap only."""
+    m = re.fullmatch(r"(?:a([0-9.]+)|v)(?:_b([0-9.]+))?(?:_s([0-9.]+))?", v)
+    if not m or v == "v" or (m.group(3) and not m.group(1)):
+        raise ValueError(f"variant {v!r} is not a<alpha>[_b<beta>][_s<S>] or v_b<beta>")
+    fl = lambda x: float(x) if x else None  # noqa: E731
+    return fl(m.group(1)), fl(m.group(2)), fl(m.group(3))
 
 
 def select(sets: list[str], only: list[str] | None) -> list[dict]:
@@ -75,7 +79,7 @@ def select(sets: list[str], only: list[str] | None) -> list[dict]:
 
 
 def run_one(c: dict, variant: str, bud: Budget) -> str:
-    alpha, beta = parse_variant(variant)
+    alpha, beta, conv = parse_variant(variant)
     cid, scale = c["crop_id"], max(c["n_vox"] / 200 ** 3, 0.09)
     out = ROOT / variant
     d = out / cid
@@ -93,6 +97,8 @@ def run_one(c: dict, variant: str, bud: Budget) -> str:
     args += ["--selector", "volume"] if alpha is None else ["--selector", "height", "--alpha", alpha]
     if beta is not None:
         args += ["--beta", beta]
+    if conv is not None:
+        args += ["--convexity", conv]
     try:
         bud.run(PEAK_GB["6c"] * scale, lambda: call("batos_v4.edt_shapes", args, ROOT / "logs" / f"{variant}_{cid}.log"))
     except subprocess.CalledProcessError as e:
@@ -111,19 +117,20 @@ def eval_one(job: tuple[dict, str]) -> dict:
     from batos_v2.face_merge import evaluate_with_face_merges
     from evaluate_phase6c import contact_counts, hd95_pairs
     from shape_contacts_cellpose_v3 import adjacency, author_contacts, valid_labels
-    alpha, beta = parse_variant(variant)
+    alpha, beta, conv = parse_variant(variant)
     d = ROOT / variant / c["crop_id"]
     run = json.loads((d / "run.json").read_text(encoding="utf-8"))
     pred = tifffile.imread(d / "labels_all.tif").astype(np.int64)
     cores = tifffile.imread(d / "cores.tif").astype(np.int64)
     gt = tifffile.imread(c["gt"]).astype(np.int64)
     valid = valid_labels(gt)
-    row = {"variant": variant, "alpha": alpha, "beta": beta, "crop_id": c["crop_id"], "set": c["set"],
+    row = {"variant": variant, "alpha": alpha, "beta": beta, "convexity": conv, "crop_id": c["crop_id"], "set": c["set"],
            "family": c.get("family", "real"), "condition": c.get("condition", c.get("scan", "")[:3]),
            "aspect_ratio": c.get("aspect_ratio"), "neck": c.get("neck"), "dark_core": c.get("dark_core"),
            "r_granulo": run["r_granulo"], "height_threshold": run["height_threshold"], "v_max": run["v_max"],
            "n_candidates": run["n_candidates"], "n_regional_maxima": run["n_regional_maxima"], "n_instances": run["n_instances"],
-           "tree_internal_nodes": run["n_internal_nodes"], "seconds": run["seconds_method"],
+           "tree_internal_nodes": run["n_internal_nodes"], "n_merge_nodes_tested": run.get("n_merge_nodes_tested"),
+           "n_merge_nodes_convex": run.get("n_merge_nodes_convex"), "seconds": run["seconds_method"],
            "peak_memory_mb": run.get("peak_memory_mb"), "run_json": str(d / "run.json")}
     keys = ("tp_", "fp_", "fn_", "f1_", "precision_", "recall_", "mean_matched", "prediction_count", "valid_gt", "face_merge")
     m, _, morph = evaluate_with_face_merges(pred, gt, None, morph_iou=0.50, **FRAC)
@@ -176,9 +183,58 @@ def pick_alpha(tag: str) -> int:
     return 0
 
 
+def pick_convexity(tag: str) -> int:
+    """F1b rule: 40/40 pairs packs at F1 = 1.00, 0 over-segmented valid ellipsoid grains, and no loss on dev against frozen 6c
+    (no-marker TP/FP/FN 2808/0/0 at IoU 0.50, i.e. FP = FN = 0). Fails loudly if no S satisfies all three."""
+    g = pd.read_csv(OUT / f"grid_{tag}.csv")
+    rows = []
+    for v, x in g.groupby("variant"):
+        pr, el, dv = x[x.family == "pairs"], x[x.family == "ellipsoid"], x[x.set == "dev"]
+        if len(pr) != 40 or len(el) != 50 or len(dv) != 12:
+            raise SystemExit(f"{v}: grid incomplete (pairs {len(pr)}/40, ellipsoids {len(el)}/50, dev {len(dv)}/12)")
+        rows.append({"variant": v, "convexity": x.convexity.iloc[0], "pairs_packs_f1_1": int((pr.f1_iou050 >= 1.0 - 1e-12).sum()),
+                     "pairs_min_f1": pr.f1_iou050.min(), "ellipsoid_over": int(el.over.sum()),
+                     "ellipsoid_under_valid": int(el.under_valid.sum()), "ellipsoid_min_f1": el.f1_iou050.min(),
+                     "dev_tp": int(dv.tp_iou050.sum()), "dev_fp": int(dv.fp_iou050.sum()), "dev_fn": int(dv.fn_iou050.sum())})
+    r = pd.DataFrame(rows).sort_values("convexity")
+    r["ok"] = (r.pairs_packs_f1_1 == 40) & (r.ellipsoid_over == 0) & (r.dev_fp == 0) & (r.dev_fn == 0)
+    r.to_csv(OUT / f"pick_{tag}.csv", index=False)
+    print(r.to_string(index=False))
+    if not r.ok.any():
+        raise SystemExit("FAIL: no S keeps all pairs at F1 = 1.00, all ellipsoids unsplit and dev without loss")
+    print("S satisfying all:", r[r.ok].convexity.tolist())
+    return 0
+
+
+def solidity_table(variant: str, sets: list[str], workers: int) -> int:
+    """Solidity of every tested merge node of a convexity run (independent of S), classified with GT: the two branch tops
+    (first leaf of the winning child and of the first passing other child) in different GT grains = a true contact or
+    neck (should split), in the same grain = a within-grain waist (should not split); 'unknown' if a top is off the GT."""
+    rows = []
+    for c in select(sets, None):
+        d = ROOT / variant / c["crop_id"]
+        mf = d / "merge_nodes.csv"
+        if not mf.exists():
+            raise SystemExit(f"{mf} missing (run with --convexity first)")
+        m = pd.read_csv(mf)
+        if not len(m):
+            continue
+        gt = tifffile.imread(c["gt"]).ravel()
+        a, b = gt[m.winner_leaf.to_numpy()], gt[m.loser_leaf.to_numpy()]
+        m["kind"] = np.where((a == 0) | (b == 0), "unknown", np.where(a == b, "same_grain", "different_grains"))
+        m["crop_id"], m["family"], m["condition"] = c["crop_id"], c.get("family", "real"), c.get("condition", "dev")
+        rows.append(m)
+    t = pd.concat(rows, ignore_index=True)
+    t.to_csv(OUT / f"solidity_{variant}.csv", index=False)
+    q = t[t.tested].groupby(["family", "condition", "kind"]).solidity.describe(percentiles=[0.05, 0.25, 0.5, 0.75, 0.95])
+    pd.set_option("display.width", 220)
+    print(q.round(3).to_string())
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=["run", "eval", "pick-alpha"])
+    ap.add_argument("cmd", choices=["run", "eval", "pick-alpha", "pick-convexity", "solidity"])
     ap.add_argument("--variants", nargs="+", default=[])
     ap.add_argument("--set", nargs="+", default=[], dest="sets")
     ap.add_argument("--only", nargs="*")
@@ -188,6 +244,12 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.cmd == "pick-alpha":
         return pick_alpha(a.tag)
+    if a.cmd == "pick-convexity":
+        return pick_convexity(a.tag)
+    if a.cmd == "solidity":
+        if len(a.variants) != 1:
+            raise SystemExit("solidity: give exactly one --variants")
+        return solidity_table(a.variants[0], a.sets, a.workers)
     for v in a.variants:
         parse_variant(v)
     cs = select(a.sets, a.only)
