@@ -48,7 +48,10 @@ Selector fixes (2026-12-17, branch journal-extension; the tree is unchanged): --
 volume floor of step 3 (node pruning and extinction test) by a branch-height floor: a core is a candidate if the EDT
 height of its branch above the node where it merges into a branch with a higher maximum is >= A * r_granulo; every
 regional maximum of g is then kept (nesting still resolved by extinction, then g). --beta B caps candidate volume at
-B * V_grain. The default (--selector volume, no beta) is the frozen 6c of commit d17a969.
+B * V_grain. --convexity S (F1b): at a merge node where two branches pass the height test, the node's digital solidity
+(voxels / lattice points in the convex hull of its voxel centres) is computed; if >= S, no split below it (candidates
+outside its winning chain removed). Merge nodes above B * V_grain (8 V_grain without --beta) are not tested.
+The default (--selector volume, no beta) is the frozen 6c of commit d17a969.
 Outputs <out>/<crop_id>/: labels.tif, labels_all.tif (no face rule), cores.tif, mask.tif, shapes.csv, contacts.csv,
 tree.npz, run.json; labels_hmax.tif and labels_dyncut.tif unless --no-baselines.
 """
@@ -149,9 +152,93 @@ def branch_height(par: np.ndarray, alt: np.ndarray, r_max: np.ndarray, nl: int, 
     return h
 
 
+def branch_winner(par: np.ndarray, r_max: np.ndarray, nl: int, root: int) -> np.ndarray:
+    """Per internal node, the internal child carrying the highest maximum (ties: smaller id); -1 if none."""
+    nv = len(par)
+    internal = np.arange(nl, nv)
+    kids = internal[internal != root]
+    p = par[kids]
+    o = np.lexsort((kids, -r_max[kids], p))
+    first = np.ones(len(o), dtype=bool)
+    first[1:] = p[o][1:] != p[o][:-1]
+    winner = np.full(nv, -1, dtype=np.int64)
+    winner[p[o][first]] = kids[o][first]
+    return winner
+
+
+def digital_solidity(sub: np.ndarray) -> float:
+    """|X| / #lattice points inside the convex hull of X's voxel centres (= 1 for a digitally convex set). X = True voxels
+    of `sub`. Degenerate hulls (fewer than 4 non-coplanar points) count as convex (1.0)."""
+    from scipy.spatial import ConvexHull, QhullError
+    surf = sub & ~ndi.binary_erosion(sub, SIX)
+    pts = np.argwhere(surf).astype(np.float64)
+    if len(pts) < 4:
+        return 1.0
+    try:
+        hull = ConvexHull(pts)
+    except QhullError:
+        return 1.0
+    lo, hi = pts.min(0).astype(int), pts.max(0).astype(int)
+    grid = np.stack(np.meshgrid(*[np.arange(a, b + 1) for a, b in zip(lo, hi)], indexing="ij"), -1).reshape(-1, 3)
+    A, b = hull.equations[:, :3], hull.equations[:, 3]
+    inside = 0
+    for k in range(0, len(grid), 200000):
+        g = grid[k:k + 200000]
+        inside += int((g @ A.T + b <= 1e-9).all(1).sum())
+    return float(sub.sum()) / max(inside, 1)
+
+
+def convexity_tiebreak(par, alt, r_max, V, cand, edt, nl, root, s_thr, v_test_max):
+    """Phase 6c fix F1b: at every merge node whose winning child and at least one other child are candidates (both branches
+    pass the height test), compute the digital solidity of the node (its voxels = the component of {EDT >= alt} holding
+    it); if solidity >= s_thr the node is one convex grain and every candidate below it outside its winning chain is
+    removed (no split there); otherwise the selector decides as before. Merge nodes larger than v_test_max are not tested
+    (left splittable). Returns (new cand, table of tested merge nodes)."""
+    nv = len(par)
+    winner = branch_winner(par, r_max, nl, root)
+    internal = np.arange(nl, nv)
+    kids = internal[(internal != root) & cand[internal]]
+    losers = kids[winner[par[kids]] != kids]
+    m_nodes = np.unique(par[losers])
+    m_nodes = m_nodes[(winner[m_nodes] >= 0) & cand[winner[m_nodes]]]
+    tree = hg.Tree(par)
+    shape = edt.shape
+    first_leaf = np.asarray(hg.accumulate_sequential(tree, np.arange(nl, dtype=np.float64), hg.Accumulators.min))
+    if first_leaf.size == nv - nl:
+        first_leaf = np.concatenate([np.arange(nl, dtype=np.float64), first_leaf])
+    coords = np.unravel_index(np.arange(nl), shape)
+    lo = [np.asarray(hg.accumulate_sequential(tree, c.astype(np.float64), hg.Accumulators.min)) for c in coords]
+    hi = [np.asarray(hg.accumulate_sequential(tree, c.astype(np.float64), hg.Accumulators.max)) for c in coords]
+    off = 0 if lo[0].size == nv else nl
+    rows, convex = [], set()
+    for m in m_nodes:
+        loser_kids = [int(c) for c in losers[par[losers] == m]]
+        rec = {"node": int(m), "level": float(alt[m]), "V": float(V[m]), "r_max": float(r_max[m]),
+               "winner_leaf": int(first_leaf[winner[m]]), "loser_leaf": int(first_leaf[loser_kids[0]]),
+               "n_passing_losers": len(loser_kids), "tested": bool(V[m] <= v_test_max), "solidity": np.nan, "convex": False}
+        if rec["tested"]:
+            sl = tuple(slice(int(l[m - off]), int(h[m - off]) + 1) for l, h in zip(lo, hi))
+            sub = edt[sl] >= alt[m]
+            lab, _ = ndi.label(sub, SIX)
+            seed = np.unravel_index(int(first_leaf[m]), shape)
+            k = lab[tuple(int(a) - x.start for a, x in zip(seed, sl))]
+            rec["solidity"] = digital_solidity(lab == k)
+            rec["convex"] = rec["solidity"] >= s_thr
+            if rec["convex"]:
+                convex.add(int(m))
+        rows.append(rec)
+    # top-down: a node is suppressed if it lies below a convex merge node outside that node's winning chain
+    sup = np.zeros(nv, dtype=bool)
+    for n in range(root - 1, nl - 1, -1):
+        q = par[n]
+        sup[n] = sup[q] or (q in convex and winner[q] != n)
+    new = cand & ~sup
+    return new, pd.DataFrame(rows)
+
+
 def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_markers: Path | None, out: Path,
         shape_space: str = "pruned", face_rule: str = "flag", baselines: bool = True, selector: str = "volume",
-        alpha: float | None = None, beta: float | None = None) -> dict:
+        alpha: float | None = None, beta: float | None = None, convexity: float | None = None) -> dict:
     if face_rule not in ("flag", "reject"):
         raise ValueError(face_rule)
     if selector not in ("volume", "height"):
@@ -162,6 +249,8 @@ def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_marke
         raise ValueError("--alpha only applies to --selector height")
     if beta is not None and beta <= 0:
         raise ValueError("--beta must be > 0")
+    if convexity is not None and (selector != "height" or not 0 < convexity <= 1):
+        raise ValueError("--convexity S needs --selector height and 0 < S <= 1")
     t0 = time.time()
     d = out / crop_id
     d.mkdir(parents=True, exist_ok=True)
@@ -221,6 +310,11 @@ def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_marke
         # Phase 6c fix F2: upper cap on candidate volume, against percolating low-g nodes accepted by extinction first
         v_max = beta * v_grain
         cand &= V <= v_max
+    merge_tab, n_cand_before_convexity = None, int(cand.sum())
+    if convexity is not None:
+        cand, merge_tab = convexity_tiebreak(par, alt, r_max, V, cand, edt, nl, root, convexity,
+                                             (beta if beta is not None else 8.0) * v_grain)
+        merge_tab.to_csv(d / "merge_nodes.csv", index=False)
     with np.errstate(divide="ignore", invalid="ignore"):
         comp = np.where(S > 0, 36.0 * math.pi * V ** 2 / S ** 3, 0.0)
         g = np.where(cand & (r_max > 0), np.exp(-np.abs(np.log(r_max / r_granulo))) * comp, 0.0)
@@ -322,7 +416,11 @@ def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_marke
     t4 = time.time()
     rec = {"crop_id": crop_id, "shape_space": shape_space if selector == "volume" else "height",
            "selector": selector, "alpha": alpha, "beta": beta, "height_threshold": None if alpha is None else alpha * r_granulo,
-           "v_max": v_max, "openrec": str(openrec_path), "gray": str(gray), "r_granulo": r_granulo, "s": s,
+           "v_max": v_max, "convexity": convexity,
+           "n_merge_nodes": None if merge_tab is None else int(len(merge_tab)),
+           "n_merge_nodes_tested": None if merge_tab is None else int(merge_tab.tested.sum()) if len(merge_tab) else 0,
+           "n_merge_nodes_convex": None if merge_tab is None else int(merge_tab.convex.sum()) if len(merge_tab) else 0,
+           "n_candidates_before_convexity": n_cand_before_convexity, "openrec": str(openrec_path), "gray": str(gray), "r_granulo": r_granulo, "s": s,
            "specimen_fraction": float(specimen.mean()), **minfo, "v_grain": v_grain, "ext_threshold": ext_thr,
            "gt_used": False, "face_rule": face_rule, "n_nodes": int(nv), "n_internal_nodes": int(nv - nl), "n_candidates": int(cand.sum()),
            "n_regional_maxima": int(is_max.sum()), "n_ext_passed": int(passed.sum()),
@@ -358,9 +456,10 @@ def main(argv=None) -> int:
                     help="volume: frozen 6c (V >= V_ball(r/2) floor); height: fix F1, branch height >= alpha * r_granulo")
     ap.add_argument("--alpha", type=float, help="height selector threshold, in units of r_granulo")
     ap.add_argument("--beta", type=float, help="fix F2: candidate volume cap beta * 4/3 pi r_granulo^3 (off if omitted)")
+    ap.add_argument("--convexity", type=float, help="fix F1b: no split below a merge node with digital solidity >= S")
     a = ap.parse_args(argv)
     rec = run(a.crop_id, a.openrec, a.gray, a.r_granulo, a.sf_markers, a.out, a.shape_space, a.face_rule,
-              not a.no_baselines, a.selector, a.alpha, a.beta)
+              not a.no_baselines, a.selector, a.alpha, a.beta, a.convexity)
     print(json.dumps(rec))
     return 0
 

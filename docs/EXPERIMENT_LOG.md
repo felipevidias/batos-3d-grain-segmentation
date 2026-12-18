@@ -1024,3 +1024,11 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 - Collapsed packs: F1@0.50 0.025 → 0.981 and 0.012 → 0.991 at every β. Dev: β 5 and 8 bit-identical to frozen on 12/12 crops; β 3 changes 2
   crops (no metric change). Chosen β = 8 (largest that repairs both packs and leaves dev unchanged).
 - Correction to the F1 report: frozen dev HD95 crop-macro is 3.33; 3.19 is the pooled value from E1.
+
+## 2026-12-17 — Phase 6c fixes: decision α = 0.2 for F4; β re-picked with α = 0.2
+
+- User decision: F4 with α = 0.2; w/r = 0.8 documented as a known limit of the EDT-only criterion. The test run started with `v_b8`
+  (frozen + cap) under the earlier answer was stopped after 0 finished crops; 3 partial folders deleted.
+- β grid with α = 0.2 (a0.2_b3/b5/b8, dev + 2 collapsed, 42 runs) → `grid_f2_a0.2.csv`. Collapsed packs recovered at every β (and
+  already without a cap); dev bit-identical to α = 0.2 for β 5 and 8 (β 3 changes 9 crops). Chosen β = 8. F4 = `a0.2_b8`.
+- `edt_shapes.py` gains `--convexity S` (F1b, inactive unless passed); regression check: α = 0.2 labels bit-identical on 2 packs.
