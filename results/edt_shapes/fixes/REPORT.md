@@ -124,6 +124,45 @@ At α = 0.2, a pair of spheres joined by a neck of radius 0.8 r is merged. The s
 F1 diagnosis). Any criterion that reads only the EDT depth shares this ambiguity: it cannot tell a pinched pair from an
 elongated grain of the same depth profile. F1b tests whether a shape cue (convexity) resolves it.
 
+## F4. 52 held-out test crops with α = 0.2, β = 8
+
+`scripts/run_6c_fixes.py run --variants a0.2_b8 --set test` (code a5e30b9): 52/52, 0 failures, 13.5 min (3 at a time),
+same prep as E1. Evaluation `run_6c_fixes.py eval --tag f4`; tables `scripts/report_6c_fixes_f4.py` →
+`f4_per_crop.csv`, `f4_crop_macro.csv`, `f4_pooled.csv`. The previous 6c, SF and Cellpose numbers are the E1 values
+(`results/edt_shapes/real/per_crop.csv`), and their face merges come from F3. Protocol: evaluate_v2 no-marker, fraction
+0.50, no size filter; seed-ignore only for methods with seeds.
+
+#### Crop-macro (mean ± sample SD over 52 crops)
+
+| method | crops | F1@0.50 | min F1@0.50 | F1@0.75 | F1@0.50 seed-ignore | mIoU | HD95 | face-merge GT volume fraction |
+|---|---|---|---|---|---|---|---|---|
+| 6c fixed (α 0.2, β 8) | 52 | 0.994 ± 0.008 | 0.964 | 0.971 | 1.000 | 0.912 | 5.82 | 0.342 ± 0.102 |
+| 6c previous (frozen d17a969) | 52 | 0.994 ± 0.008 | 0.970 | 0.970 | 1.000 | 0.911 | 5.98 | 0.363 ± 0.085 |
+| BA-TOS-SF (v3) | 52 | 0.896 ± 0.168 | 0.398 | 0.853 | 0.912 | 0.902 | 7.47 | 0.498 ± 0.117 |
+| Cellpose-SAM (cpsam_v2) | 52 | 0.998 ± 0.004 | 0.980 | 0.997 | n/a | 0.899 | 1.11 | 0.024 ± 0.011 |
+
+#### Pooled over 52 crops
+
+| method | TP / FP / FN | F1@0.50 | seed-ignore TP / FP / FN | HD95 (matched pairs) | contacts vs authors P / R | contacts vs GT 6-adj. P / R | face-merge instances (with excluded) | valid grains in face-merges | face-merge GT volume fraction |
+|---|---|---|---|---|---|---|---|---|---|
+| 6c fixed (α 0.2, β 8) | 8537 / 2 / 77 | 0.9954 | 8613 / 2 / 1 | 5.20 | 0.633 / 0.988 | 0.940 / 0.980 | 3325 (3325) | 1978 | 0.340 |
+| 6c previous (frozen d17a969) | 8534 / 2 / 80 | 0.9952 | 8611 / 2 / 3 | 5.37 | 0.632 / 0.988 | 0.938 / 0.979 | 3532 (3531) | 2053 | 0.360 |
+| BA-TOS-SF (v3) | 7437 / 354 / 1177 | 0.9067 | 7652 / 358 / 962 | 6.51 | 0.607 / 0.782 | 0.930 / 0.801 | 4114 (3937) | 3118 | 0.510 |
+| Cellpose-SAM (cpsam_v2) | 8613 / 32 / 1 | 0.9981 | n/a | 1.07 | 0.644 / 1.000 | 0.962 / 0.998 | 391 (391) | 45 | 0.024 |
+
+Per crop, fixed − previous 6c F1@0.50: 8 better, 6 worse, 38 equal; largest drop -0.0062 (EORGP01_00_test01), largest gain +0.0091 (EMSGP01_01_test07).
+
+Reading:
+- The fixed selector matches the frozen one on test. F1@0.50 is 0.994 crop-macro and 0.9954 pooled (previous 0.9952).
+  TP is +3 and FN −3; seed-ignore FN goes from 3 to 1. HD95 improves slightly (5.20 vs 5.37 pooled) and contacts are
+  unchanged.
+- Face merges fall only a little (3532 → 3325 instances, GT volume 0.360 → 0.340). On dev the same α gave 895 → 801.
+  So the volume floor explains only part of the face-merge problem. Almost all remaining face-merge instances join
+  excluded (face-cut or < 1000-voxel) grains. The other suspected cause from E1, that the crop faces act as EDT
+  background (SF's mask is empty on the outer layer), is untouched by a selector change. Padding the crop or a face-aware
+  EDT would address it; neither is tested here.
+- Cellpose-SAM keeps the best F1, HD95 and face-merge figures (0.024 of GT volume). 6c keeps the best mIoU.
+
 ## F3. Face-merge metric (extra column, published F1 unchanged)
 
 `src/batos_v2/evaluate_v2.py` is SHA-256-pinned by the frozen v3 config (`configs/batos_paper_v3_scalefree.yaml`), so

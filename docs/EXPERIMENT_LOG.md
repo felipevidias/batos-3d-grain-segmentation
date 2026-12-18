@@ -1032,3 +1032,13 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 - β grid with α = 0.2 (a0.2_b3/b5/b8, dev + 2 collapsed, 42 runs) → `grid_f2_a0.2.csv`. Collapsed packs recovered at every β (and
   already without a cap); dev bit-identical to α = 0.2 for β 5 and 8 (β 3 changes 9 crops). Chosen β = 8. F4 = `a0.2_b8`.
 - `edt_shapes.py` gains `--convexity S` (F1b, inactive unless passed); regression check: α = 0.2 labels bit-identical on 2 packs.
+
+## 2026-12-18 — Phase 6c fixes, F4: 52 test crops with α = 0.2, β = 8
+
+- `run_6c_fixes.py run --variants a0.2_b8 --set test` (code a5e30b9): 52/52 ok, 808 s. `eval --tag f4`, then `scripts/report_6c_fixes_f4.py`
+  → `results/edt_shapes/fixes/f4_{per_crop,crop_macro,pooled}.csv`, `f4_tables.md`, REPORT §F4.
+- Pooled no-marker TP/FP/FN: fixed 8537/2/77 (F1 0.9954) vs previous 8534/2/80 (0.9952); seed-ignore 8613/2/1 vs 8611/2/3. Crop-macro
+  F1 0.994 both; mIoU 0.912 / 0.911; HD95 5.82 / 5.98 (macro). Contacts vs authors P/R 0.633/0.988 (prev. 0.632/0.988).
+- Face merges: 3325 instances, 0.340 of GT volume (previous 3532, 0.360; SF 4114, 0.510; cpsam_v2 391, 0.024). The selector fix removes
+  only a small part; the face-as-EDT-background cause is untouched.
+- all_runs.csv: 544 rows `phase6c_fix_<variant>/<crop>` (grids f1, f2, f2_a0.2, f4) upserted (file left uncommitted, as before).
