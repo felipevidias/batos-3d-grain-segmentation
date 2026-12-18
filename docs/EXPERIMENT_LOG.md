@@ -1054,3 +1054,18 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   without a volume floor; no dev merge node is convex and dev labels are bit-identical to α 0.1.
 - Solidity: pair necks ≤ 0.806, contacts between ellipsoids ≤ 0.788, dev contacts ≤ 0.760; waists that split ellipsoids ≥ 0.95. Gap of about 0.14.
 - Proposed, not applied: a size floor on grown instances (< V_ball(r_g/2) dropped after flooding) to remove fragments.
+
+## 2026-12-18 — Phase 6c fixes, F5: instance floor V_min (approved), sweep on dev + pairs + ellipsoids
+
+- `edt_shapes.py --min-instance V` (V voxels, or `<f>vg` = f·V_grain, V_grain = 4/3 π r_granulo³): grown instances < V dropped after
+  the flooding (voxels → background, core removed). Check: labels equal the a0.1_b8_s0.93 labels with exactly the dropped labels
+  zeroed (4 crops, bit-identical). `run_6c_fixes.py pick-vmin` (rule: dev TP/FP/FN 2808/0/0, 40/40 pairs at F1 1.00, 0 ellipsoid split).
+- Sweep V_min ∈ {200, 382, 0.1 V_grain} with α 0.1, β 8, s 0.93 × (12 dev + 40 pairs + 50 ellipsoids), 306 runs, 0 failures, 45 min
+  (3 workers, --ram-gb 11: dev peak 5.5 GB measured vs 4.4 GB budgeted, so at most 2 dev crops at once, about 13 GB) →
+  `results/edt_shapes/fixes/grid_vmin.csv`, `pick_vmin.csv`.
+- 0.1 V_grain = 418 voxels on dev (r_g 10), 90–305 on the synthetic packs (r_g 6–9), 418–1413 on test (r_g 10–15).
+- Results: all three keep pairs 40/40 and 0 ellipsoid splits, and remove the 14 ellipsoid-pack FPs (14 → 0, FN 0). Dev: 200 → 2808/1/0
+  (FAIL: the 205-voxel face fragment on EFRGP01_01_crop03 survives); 382 → 2808/0/0; 0.1 V_grain → 2808/0/0. Instances dropped
+  dev / ellipsoid packs: 12/140, 32/376, 35/107. Dev mIoU (0.917) and dev face-merge instances (450) unchanged at every V_min.
+- Chosen V_min = 0.1 V_grain (both 382 and 0.1 V_grain pass; tie broken by scale: it is expressed in r_granulo like α and β, the
+  fixed 382 would be 0.027–0.091 V_grain on test). No test data used for the choice.

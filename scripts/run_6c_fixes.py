@@ -49,11 +49,16 @@ FRAC = dict(rule="fraction", ignore_overlap_threshold=0.50)
 def parse_variant(v: str) -> tuple[float | None, float | None, float | None]:
     """a<alpha>[_b<beta>][_s<solidity>] = height selector (+ cap, + F1b convexity tie-break); v_b<beta> = frozen volume
     selector with the F2 cap only."""
-    m = re.fullmatch(r"(?:a([0-9.]+)|v)(?:_b([0-9.]+))?(?:_s([0-9.]+))?", v)
+    m = re.fullmatch(r"(?:a([0-9.]+)|v)(?:_b([0-9.]+))?(?:_s([0-9.]+))?(?:_m([0-9.]+(?:vg)?))?", v)
     if not m or v == "v" or (m.group(3) and not m.group(1)):
-        raise ValueError(f"variant {v!r} is not a<alpha>[_b<beta>][_s<S>] or v_b<beta>")
+        raise ValueError(f"variant {v!r} is not a<alpha>[_b<beta>][_s<S>][_m<V|fvg>] or v_b<beta>")
     fl = lambda x: float(x) if x else None  # noqa: E731
     return fl(m.group(1)), fl(m.group(2)), fl(m.group(3))
+
+
+def min_instance_of(v: str) -> str | None:
+    m = re.search(r"_m([0-9.]+(?:vg)?)$", v)
+    return m.group(1) if m else None
 
 
 def select(sets: list[str], only: list[str] | None) -> list[dict]:
@@ -99,6 +104,8 @@ def run_one(c: dict, variant: str, bud: Budget) -> str:
         args += ["--beta", beta]
     if conv is not None:
         args += ["--convexity", conv]
+    if min_instance_of(variant) is not None:
+        args += ["--min-instance", min_instance_of(variant)]
     try:
         bud.run(PEAK_GB["6c"] * scale, lambda: call("batos_v4.edt_shapes", args, ROOT / "logs" / f"{variant}_{cid}.log"))
     except subprocess.CalledProcessError as e:
@@ -124,7 +131,8 @@ def eval_one(job: tuple[dict, str]) -> dict:
     cores = tifffile.imread(d / "cores.tif").astype(np.int64)
     gt = tifffile.imread(c["gt"]).astype(np.int64)
     valid = valid_labels(gt)
-    row = {"variant": variant, "alpha": alpha, "beta": beta, "convexity": conv, "crop_id": c["crop_id"], "set": c["set"],
+    row = {"variant": variant, "alpha": alpha, "beta": beta, "convexity": conv, "min_instance": min_instance_of(variant),
+           "v_min": run.get("v_min"), "n_dropped_small": run.get("n_dropped_small"), "crop_id": c["crop_id"], "set": c["set"],
            "family": c.get("family", "real"), "condition": c.get("condition", c.get("scan", "")[:3]),
            "aspect_ratio": c.get("aspect_ratio"), "neck": c.get("neck"), "dark_core": c.get("dark_core"),
            "r_granulo": run["r_granulo"], "height_threshold": run["height_threshold"], "v_max": run["v_max"],
@@ -183,6 +191,29 @@ def pick_alpha(tag: str) -> int:
     return 0
 
 
+def pick_vmin(tag: str) -> int:
+    """Instance-floor rule: dev no-marker TP/FP/FN = 2808/0/0, 40/40 pairs packs at F1 = 1.00, 0 over-segmented valid ellipsoid
+    grains; also reports the ellipsoid-pack FPs. Fails loudly if no V_min satisfies all three."""
+    g = pd.read_csv(OUT / f"grid_{tag}.csv")
+    rows = []
+    for v, x in g.groupby("variant"):
+        pr, el, dv = x[x.family == "pairs"], x[x.family == "ellipsoid"], x[x.set == "dev"]
+        if len(pr) != 40 or len(el) != 50 or len(dv) != 12:
+            raise SystemExit(f"{v}: grid incomplete (pairs {len(pr)}/40, ellipsoids {len(el)}/50, dev {len(dv)}/12)")
+        rows.append({"variant": v, "min_instance": x.min_instance.iloc[0], "pairs_packs_f1_1": int((pr.f1_iou050 >= 1.0 - 1e-12).sum()),
+                     "ellipsoid_over": int(el.over.sum()), "ellipsoid_fp": int(el.fp_iou050.sum()), "ellipsoid_fn": int(el.fn_iou050.sum()),
+                     "pairs_fp": int(pr.fp_iou050.sum()),
+                     "dev_tp": int(dv.tp_iou050.sum()), "dev_fp": int(dv.fp_iou050.sum()), "dev_fn": int(dv.fn_iou050.sum())})
+    r = pd.DataFrame(rows)
+    r["ok"] = (r.dev_tp == 2808) & (r.dev_fp == 0) & (r.dev_fn == 0) & (r.pairs_packs_f1_1 == 40) & (r.ellipsoid_over == 0)
+    r.to_csv(OUT / f"pick_{tag}.csv", index=False)
+    print(r.to_string(index=False))
+    if not r.ok.any():
+        raise SystemExit("FAIL: no V_min gives dev 2808/0/0, pairs 40/40 and 0 ellipsoid splits")
+    print("V_min satisfying all:", r[r.ok].min_instance.tolist())
+    return 0
+
+
 def pick_convexity(tag: str) -> int:
     """F1b rule: 40/40 pairs packs at F1 = 1.00, 0 over-segmented valid ellipsoid grains, and no loss on dev against frozen 6c
     (no-marker TP/FP/FN 2808/0/0 at IoU 0.50, i.e. FP = FN = 0). Fails loudly if no S satisfies all three."""
@@ -234,7 +265,7 @@ def solidity_table(variant: str, sets: list[str], workers: int) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=["run", "eval", "pick-alpha", "pick-convexity", "solidity"])
+    ap.add_argument("cmd", choices=["run", "eval", "pick-alpha", "pick-convexity", "pick-vmin", "solidity"])
     ap.add_argument("--variants", nargs="+", default=[])
     ap.add_argument("--set", nargs="+", default=[], dest="sets")
     ap.add_argument("--only", nargs="*")
@@ -246,6 +277,8 @@ def main(argv=None) -> int:
         return pick_alpha(a.tag)
     if a.cmd == "pick-convexity":
         return pick_convexity(a.tag)
+    if a.cmd == "pick-vmin":
+        return pick_vmin(a.tag)
     if a.cmd == "solidity":
         if len(a.variants) != 1:
             raise SystemExit("solidity: give exactly one --variants")
