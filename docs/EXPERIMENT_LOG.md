@@ -1166,3 +1166,19 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 - Remaining:
   - membrane caps where grains press on the membrane;
   - one new FP (EORGP01_01_test08, GT background near the z = 0 face, not classified).
+
+## 2026-12-18 — 6c-v3 follow-up checks (analysis only): scripts/check_6cv3.py, results/edt_shapes/6C_V3.md §6
+
+- Pushed d06fd06 (with bd7b47c, b85aac4, ffb7359 as ancestors) and tag batos-6c-v3 to origin.
+- Correction to the previous entry: the new test FP (EORGP01_01_test08, pred 158) is at the y = 199 face, not z = 0.
+  - It is a grain cap (grey 218 vs grain 226, Otsu 134) left unlabelled by GT (98.5 % background) → GT doubtful.
+  - 6c-v2 merged half of it into a neighbour.
+  - The full GT path in the manifest (gt_full_tmp\EOR) is gone.
+- Contacts (test, 28 941 GT contacts):
+  - 450 lost and 55 gained vs 6c-v2.
+  - Lost: GT contact grey ≤ Otsu in 414 / 450 (median 0.88 × Otsu; kept contacts 1.33); median 19 contact faces (kept 110).
+  - 6c-v3 instance distance: √2 168, √3 37, 2 106, ≥ √5 139.
+  - Gap-1 / dilation-1 tolerance: 6c-v3 P / R 0.995 / 0.975 → 0.986 / 0.989, recovers 297–298 / 450, adds 270–274 false
+    (130 → 400–404).
+  - 26-adjacency: 0.987 / 0.985.
+  - 6c-v2 strict: 0.951 / 0.989.
