@@ -1,0 +1,25 @@
+# batos-6c-v2 — FROZEN 6c with the fixed selector (Phase 6c fixes F1 + F2 + F1b + F5). Decided 2026-12-18.
+# Selector parameters were chosen on the 12 EFR dev crops and the synthetic pairs / ellipsoid packs only; the 52 test crops
+# were run once with these values, after the choice (results/edt_shapes/fixes/6C_V2.md). Nothing below may change.
+preset: batos-6c-v2
+git_tag: batos-6c-v2
+frozen_on: '2026-12-18'
+status: frozen
+code:
+  module: batos_v4.edt_shapes
+  sha256:
+    src/batos_v4/edt_shapes.py: 4d841ff54065b3cfe2981e72da95579fc096a175d9f77a93b436ee03c3ca5583
+    src/batos_v4/prep.py: e6704380bd45c7c0d79f4dbb682c26dc291c74ad2ab4b0331cbaadedd4f6ba04
+  driver: scripts/run_6c_fixes.py run --variants a0.1_b8_s0.93_m0.1vg
+  cli: --selector height --alpha 0.1 --beta 8 --convexity 0.93 --min-instance 0.1vg --face-rule flag --no-baselines
+unchanged_from_frozen_6c: prep (batos_v4.prep, r_granulo from the v3 scale.json), Otsu mask, EDT max-tree, flooding, face flag
+selector:                      # r_g = r_granulo (GT-free, batos_v3.scale); V_grain = 4/3 pi r_g^3
+  extinction_alpha: 0.1        # candidate = EDT branch whose height above its merge node >= 0.1 r_g
+  cap_beta: 8                  # candidates with volume > 8 V_grain (= ball of radius 2 r_g) removed
+  convexity_s: 0.93            # merge node with digital solidity >= 0.93: no split below it (dimensionless)
+  instance_floor_vmin: 0.1vg   # grown instances < 0.1 V_grain (= ball of radius 0.464 r_g) dropped after flooding
+output: labels_all.tif (face-cut instances flagged in shapes.csv, not removed)
+evaluation:
+  primary: evaluate_v2 no_markers_fraction050 (IoU 0.25 / 0.50 / 0.75)
+  secondary: seed-ignore (cores as seeds), HD95, contacts, face merges (batos_v2.face_merge)
+design_data: 12 dev crops + 40 pairs packs + 50 ellipsoid packs (results/edt_shapes/fixes/grid_{f1,f1b,f2_a0.2,vmin}.csv)

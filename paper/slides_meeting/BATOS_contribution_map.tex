@@ -1,0 +1,91 @@
+\documentclass[aspectratio=169]{beamer}
+
+%%% 1 => show slide number
+%%% 0 => hide slide number
+\def\insertpagenumber{1}
+
+\title[Contribution map]{Where does BA-TOS contribute?\\[4pt]{\LARGE Problem, solution space, gaps}}
+\date{December 2026}
+\author[Felipe Vilhena Dias]{Felipe Vilhena Dias\\Zenilton K. G. Patroc\'inio Jr. -- Nicolas Passat -- Yukiko Kenmochi -- Silvio Jamil F. Guimar\~aes}
+\institute[]{}
+
+\makeatletter
+\def\input@path{{./general/}{./presentations/}}
+\graphicspath{{./general/}{../figs/journal/}{../figs/}}
+\makeatother
+
+\newcommand{\pathtodir}{./presentations/felipe/batos/}
+
+\input{./general/ppginf-preamble.tex}
+\input{./general/sj-commands.tex}
+
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{adjustbox}
+\usetheme{pucvirtual}
+
+\setbeamertemplate{navigation symbols}{}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+
+\newcommand{\SF}{BA-TOS-SF}
+\newcommand{\rg}{r_{\mathrm{granulo}}}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 1
+\begin{frame}{What I did}
+\centering
+\includegraphics[width=0.78\linewidth,height=0.50\textheight,keepaspectratio]{cm6_heldout_bars.png}
+\vspace{0.05cm}
+\raggedright
+\footnotesize
+\begin{itemize}
+  \item Found why the published method failed on boundary crops and fixed it with one line; the safeguard is no
+        longer needed.
+  \item Made the method scale-free: every size now follows from one grain radius estimated from the image.
+  \item Tested once on 52 unseen crops of 6 specimens: F1 0.54 $\rightarrow$ 0.91.
+  \item Comparison against Cellpose-SAM: it detects better (0.998) but makes every grain $\sim$10\,\% too large
+        and needs a GPU; ours runs on a CPU with no training.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 2
+\begin{frame}{What we can do}
+\centering
+\includegraphics[width=0.74\linewidth,height=0.50\textheight,keepaspectratio]{cm4_weak_link.png}
+\vspace{0.05cm}
+\raggedright
+\footnotesize
+\begin{itemize}
+  \item Every method (watershed, ReplaySAM, SVL) builds its markers or prompts from EDT maxima with constants in voxels.
+  \item The gaps the literature names: small particles, voxel constants, GPU cost, contacts.
+  \item Grey-level hierarchies cannot separate touching grains (87\,\% of contacts have no neck). The distance
+        hierarchy contains every grain: 1.000 with GT, 0.958 without GT on crop04, contacts P 0.98 / R 0.90.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+% 3
+\begin{frame}{What I plan to do}
+\centering
+\includegraphics[width=0.82\linewidth,height=0.50\textheight,keepaspectratio]{cm9_roadmap.png}
+\vspace{0.05cm}
+\raggedright
+\footnotesize
+\begin{itemize}
+  \item Finish the distance hierarchy: 12 crops, 2$\times$ scale, then the unseen test set.
+  \item Resolution sweep ($r$ = 8 down to 3 voxels) against Cellpose-SAM: this decides the claim.
+  \item Contacts on full volumes against the authors' files; grain tracking from scan 00 to 01.
+  \item \textbf{Questions for you:} which venue, and which coauthors?
+\end{itemize}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,5 @@
+variant,alpha,pairs_min_f1,pairs_packs_f1_1,ellipsoid_over,ellipsoid_2plus_cores,dev_crops,dev_f1_min,ok
+a0.1,0.1,1.0,40,20,31,12,0.9976580796252928,False
+a0.2,0.2,0.0,30,0,0,12,0.9980879541108988,False
+a0.3,0.3,0.0,23,0,0,12,0.9941972920696324,False
+a0.4,0.4,0.0,20,0,0,12,0.9902912621359222,False
