@@ -96,8 +96,10 @@ Over all matched grains (`data/grains.csv`):
 - **Cellpose's offset is a uniform outward shift of about half a voxel.** On the rays its contour is at 0 or +1 voxel from GT almost everywhere. This is the "1-voxel dilation" of the Phase 2 report, but measured it averages about +0.6 voxel rather than a full voxel. It is very regular: the volume ratio SD is 0.026 (§4).
 - **6c-v2 is centred on GT but deviates locally, in three ways:**
   - **Bleeding along a neighbour or pore.** P5: a 6c-v2 lobe of up to 6.5 voxels runs along the gap to a neighbour, at polar angle 180–290°.
+    *Correction 2026-12-18 (`BOUNDARY.md` §2a): EOSGP01_01_test06 is a boundary crop and this lobe is a leak into the specimen membrane, not an inter-grain gap.*
   - **Face merges.** The max-IoU grain has domain IoU 0.985, but its full object extends 18 voxels into a face-cut grain. Its domain mean is +0.11, its full-object mean +4.09. The evaluator's domain IoU does not see this.
   - **About half a voxel inside GT on some crops** (EFSGP01_01_test05, §2).
+    *Diagnosed in `BOUNDARY.md` §1: the prep's opening-by-reconstruction background subtraction moves the edge inward; not the threshold.*
 
 ## 4. Volume ratio, predicted / GT (`volume_ratio.png`)
 

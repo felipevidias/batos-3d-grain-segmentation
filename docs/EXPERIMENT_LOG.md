@@ -1123,3 +1123,19 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   EFSGP01_01_test05: 6c-v2 ~0.5 voxel undersized (crop median IoU 0.831). Not diagnosed.
 - No rows added to all_runs.csv (analysis, not a run). Committed: script, REPORT.md, contact_sheet.png, small CSVs; grains.csv (4 MB) and the
   other PNGs left uncommitted.
+
+## 2026-12-18 — 6c-v2 boundary diagnosis (analysis only, no fix): results/compare_6c_cellpose/BOUNDARY.md
+
+- `scripts/diagnose_6cv2_boundary.py otsu | rerun --controls EFRGP01_00_test03 EMSGP01_00_test01 EORGP01_01_test07 | rerun-orig | bleed`.
+  Reruns write only to C:\BA_TOS_DATA\runs\compare_6c_cellpose\boundary\. Rebuilt Otsu mask and flood (cores from tree.npz)
+  bit-identical to mask.tif / labels_all.tif on 4 crops; regenerated openrec flatten bit-identical to prep openrec_flat on 3 crops.
+- EFSGP01_01_test05: Otsu 0.354 is the lowest of 52 but sits normally between the modes (position 0.524 vs 0.447–0.536); the image
+  edge is −0.76 vox inside GT at every level (Otsu, midpoint, GT half-level), +0.10 in raw grey. Midpoint threshold: −0.51 → −0.47
+  (not restored); controls change ≤ 0.05. Cause: opening-by-reconstruction plateau (opened = 116 of grain 212 inside grains, fed by
+  one face voxel of erosion(ball 15), skimage mode='reflect') erases the lower edge ramp in img − opened. Mask on img_u8 (before
+  subtraction), same frozen cores: −0.05, IoU 0.831 → 0.934, TP/FP/FN unchanged. Across 52 crops 6c-v2 offset vs edge position
+  Spearman 0.93, vs Otsu position −0.13.
+- Outward deviations: boundary crops 756 of 2579 grains ≥ 6 vox (membrane leaks, 20/20 top by eye); interior crops 5 of 4353 ≥ 6 vox,
+  p99 3.5. Interior top 20: 10 gap below / 10 above Otsu by the requested profile rule; 4 next to membrane; of the other 16: 8 bright
+  contact (watershed/selector), 4 dark gap bridged by the mask (prep), 4 instance around a respected gap (watershed).
+- REPORT.md §3 annotated (P5 lobe = membrane; test05 cause). Item 3 of the request was cut off in the message ("3. If").
