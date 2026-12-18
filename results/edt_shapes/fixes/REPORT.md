@@ -6,6 +6,78 @@ default (`--selector volume`) reproduces the frozen labels bit for bit (checked 
 `scripts/run_6c_fixes.py`. Runs: `C:\BA_TOS_DATA\runs\edt_shapes\fixes\<variant>\`. The two-size (bimodal) failure is
 left open for a later phase (§ Open).
 
+## F1. Branch-height floor instead of the volume floor — FAILED: no α in {0.1, 0.2, 0.3, 0.4} satisfies both criteria
+
+Change (`--selector height --alpha A`): a max-tree node is a candidate if the EDT height of its branch (its r_max minus
+the EDT level of the node where the branch merges into a branch with a higher maximum; all nodes of a branch share it)
+is ≥ α·r_granulo. This replaces both uses of V_ball(r_granulo/2): the node pruning and the extinction test. Every regional
+maximum of g is then kept, and nesting is still resolved by extinction, then g. Tree, mask and prep are unchanged.
+
+Sweep: 4 α × (12 dev + 40 pairs + 50 ellipsoid packs) = 408 runs, 0 failures (`grid_f1.csv`). Rule (`pick_f1.csv`, fixed
+before the sweep): F1@0.50 = 1.00 on all 40 pairs packs **and** 0 over-segmented valid ellipsoid grains.
+
+Synthetic pairs, F1@0.50 mean (packs at F1 = 1.00 of 10):
+
+| | α = 0.1 | α = 0.2 | α = 0.3 | α = 0.4 |
+|---|---:|---:|---:|---:|
+| w/r = 0.2 | 1.000 (10) | 1.000 (10) | 1.000 (10) | 1.000 (10) |
+| w/r = 0.4 | 1.000 (10) | 1.000 (10) | 1.000 (10) | 1.000 (10) |
+| w/r = 0.6 | 1.000 (10) | 1.000 (10) | 0.978 (3) | 0.000 (0) |
+| w/r = 0.8 | 1.000 (10) | 0.027 (0) | 0.000 (0) | 0.000 (0) |
+
+Synthetic ellipsoids, F1@0.50 mean / over-segmented valid grains / valid grains with ≥ 2 cores / mIoU:
+
+| | α = 0.1 | α = 0.2 | α = 0.3 | α = 0.4 |
+|---|---:|---:|---:|---:|
+| a/b = 1.0 | 1.000 / 0 / 0 / 0.942 | 0.996 / 0 / 0 / 0.941 | 0.984 / 0 / 0 / 0.940 | 0.956 / 0 / 0 / 0.940 |
+| a/b = 1.3 | 1.000 / 0 / 0 / 0.930 | 1.000 / 0 / 0 / 0.929 | 0.991 / 0 / 0 / 0.928 | 0.977 / 0 / 0 / 0.928 |
+| a/b = 1.6 | 1.000 / 0 / 0 / 0.899 | 0.999 / 0 / 0 / 0.898 | 0.992 / 0 / 0 / 0.898 | 0.976 / 0 / 0 / 0.897 |
+| a/b = 2.0 | 0.998 / 1 / 2 / 0.862 | 0.999 / 0 / 0 / 0.862 | 0.998 / 0 / 0 / 0.862 | 0.989 / 0 / 0 / 0.862 |
+| a/b = 2.5 | 0.986 / 19 / 29 / 0.794 | 1.000 / 0 / 0 / 0.796 | 0.999 / 0 / 0 / 0.796 | 0.997 / 0 / 0 / 0.796 |
+| collapsed packs (frozen F1 0.025 / 0.012) | 1.000 / 1.000 | 0.991 / 1.000 | 0.981 / 0.984 | 0.971 / 0.961 |
+
+Dev (12 crops; frozen 6c: TP/FP/FN 2808/0/0, crop-macro F1 1.000, mIoU 0.918, HD95 3.19, 895 face-merge instances):
+
+| | α = 0.1 | α = 0.2 | α = 0.3 | α = 0.4 |
+|---|---:|---:|---:|---:|
+| no-marker TP / FP / FN | 2808 / 1 / 0 | 2807 / 0 / 1 | 2799 / 0 / 9 | 2774 / 0 / 34 |
+| crop-macro F1@0.50 (min) | 0.9998 (0.9977) | 0.9998 (0.9981) | 0.9986 (0.9942) | 0.9940 (0.9903) |
+| seed-ignore TP / FP / FN | 2808 / 1 / 0 | 2808 / 0 / 0 | 2808 / 0 / 0 | 2808 / 0 / 0 |
+| mIoU / HD95 (crop-macro) | 0.917 / 2.27 | 0.917 / 3.13 | 0.917 / 3.91 | 0.916 / 4.59 |
+| instances (incl. face-cut) | 5309 | 4763 | 4359 | 4009 |
+| face-merge instances / valid grains in them | 450 / 234 | 801 / 402 | 1030 / 517 | 1152 / 623 |
+| contacts vs GT 6-adj. P / R | 0.987 / 0.986 | 0.983 / 0.986 | 0.976 / 0.983 | 0.969 / 0.974 |
+
+Result of the rule: α = 0.1 keeps 40/40 pairs packs but over-segments 20 ellipsoid grains (1 at AR 2.0, 19 at AR 2.5;
+31 valid grains with ≥ 2 cores). α = 0.2–0.4 split no ellipsoid but lose the w/r = 0.8 pairs (and at 0.3–0.4 the
+0.6 pairs). **No α satisfies both; `pick-alpha` exits with an error.** No α was chosen.
+
+Why no α between 0.1 and 0.2 would work either (diagnosis from the α = 0.1 runs, `alpha_window_heights.csv`, AR 2.0–2.5
+packs and w/r = 0.8 pairs; heights in units of r_granulo; all grains, face-cut ones included): the secondary branches
+that split ellipsoids have heights 0.10–0.29 (median 0.11), and the smaller sphere of a w/r = 0.8 pair has heights from
+0.105 upward. The two distributions overlap, so a single height threshold trades one error for the other:
+
+| α | grains still split (of 109) | pair spheres losing their branch (of 480) |
+|---:|---:|---:|
+| 0.11 | 56 | 3 |
+| 0.12 | 41 | 3 |
+| 0.13 | 27 | 6 |
+| 0.14 | 18 | 18 |
+| 0.15 | 11 | 41 |
+| 0.16 | 9 | 140 |
+| 0.18 | 5 | 209 |
+
+This is a property of the EDT: a w/r = 0.8 neck and the waist of a 2.5:1 ellipsoid have similar depth relative to the
+inscribed radius. Telling them apart needs more than the branch height, for example the shape of the merged node
+(an ellipsoid's merged node is convex, a pair's is not). That is a design question, not a parameter choice.
+
+Side effects seen on the way (for the record, not a reason to choose):
+- The height selector also removes both collapses: the two packs score 0.96–1.00 at every α, with 212–303 instances
+  instead of 8 and 14. (Not checked node by node.)
+- On dev, the face-merge instances fall from 895 (frozen) to 450 at α = 0.1 and 801 at α = 0.2, and rise to 1030–1152
+  at α = 0.3–0.4. This is consistent with the E1 hypothesis: face-cut grains lose their own core under the volume floor,
+  and a low height floor gives it back.
+
 ## F3. Face-merge metric (extra column, published F1 unchanged)
 
 `src/batos_v2/evaluate_v2.py` is SHA-256-pinned by the frozen v3 config (`configs/batos_paper_v3_scalefree.yaml`), so
