@@ -44,6 +44,11 @@ Inputs (per crop): the openrec-flattened image and r_granulo (batos_v4.prep; fro
  5. Baselines on the same mask and EDT: h-maxima watershed (h = 0.5 r_granulo, markers = 26-connected components
     of skimage h_maxima), and the watershed hierarchy by dynamics of -EDT (Higra) cut at
     N = round(|mask| / V_grain) regions, V_grain = 4/3 pi r_granulo^3.
+Selector fixes (2026-12-17, branch journal-extension; the tree is unchanged): --selector height --alpha A replaces the
+volume floor of step 3 (node pruning and extinction test) by a branch-height floor: a core is a candidate if the EDT
+height of its branch above the node where it merges into a branch with a higher maximum is >= A * r_granulo; every
+regional maximum of g is then kept (nesting still resolved by extinction, then g). --beta B caps candidate volume at
+B * V_grain. The default (--selector volume, no beta) is the frozen 6c of commit d17a969.
 Outputs <out>/<crop_id>/: labels.tif, labels_all.tif (no face rule), cores.tif, mask.tif, shapes.csv, contacts.csv,
 tree.npz, run.json; labels_hmax.tif and labels_dyncut.tif unless --no-baselines.
 """
@@ -122,10 +127,41 @@ def baseline_dyncut(edt, mask, v_grain):
     return relabel(lab), n
 
 
+def branch_height(par: np.ndarray, alt: np.ndarray, r_max: np.ndarray, nl: int, root: int) -> np.ndarray:
+    """EDT height of each internal node's branch: r_max(n) - alt(m), m = the ancestor where n's branch merges into a
+    branch with a higher maximum (ties: smaller node id wins); the root's branch merges at 0. Every node of a branch
+    (the chain of winning children down to its top) gets the same value. Leaves get 0 (never candidates). In a max-tree
+    the leaves attached to a node lie at its own level, so only internal children can carry a higher maximum."""
+    nv = len(par)
+    h = np.zeros(nv)
+    internal = np.arange(nl, nv)
+    kids = internal[internal != root]
+    p = par[kids]
+    o = np.lexsort((kids, -r_max[kids], p))               # per parent: highest r_max first, then smaller id
+    first = np.ones(len(o), dtype=bool)
+    first[1:] = p[o][1:] != p[o][:-1]
+    winner = np.full(nv, -1, dtype=np.int64)
+    winner[p[o][first]] = kids[o][first]
+    h[root] = r_max[root]
+    for n in range(root - 1, nl - 1, -1):                 # parents have larger ids than their children
+        q = par[n]
+        h[n] = h[q] if winner[q] == n else r_max[n] - alt[q]
+    return h
+
+
 def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_markers: Path | None, out: Path,
-        shape_space: str = "pruned", face_rule: str = "flag", baselines: bool = True) -> dict:
+        shape_space: str = "pruned", face_rule: str = "flag", baselines: bool = True, selector: str = "volume",
+        alpha: float | None = None, beta: float | None = None) -> dict:
     if face_rule not in ("flag", "reject"):
         raise ValueError(face_rule)
+    if selector not in ("volume", "height"):
+        raise ValueError(selector)
+    if selector == "height" and (alpha is None or alpha <= 0):
+        raise ValueError("--selector height needs --alpha > 0")
+    if selector == "volume" and alpha is not None:
+        raise ValueError("--alpha only applies to --selector height")
+    if beta is not None and beta <= 0:
+        raise ValueError("--beta must be > 0")
     t0 = time.time()
     d = out / crop_id
     d.mkdir(parents=True, exist_ok=True)
@@ -167,10 +203,24 @@ def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_marke
     cand[nl:] = True
     cand[root] = False
     cand &= alt > 0
-    if shape_space == "pruned":
+    height = branch_height(par, alt, r_max, nl, root)
+    if selector == "height":
+        # Phase 6c fix F1 (2026-12-17): the volume floor V >= V_ball(r_granulo/2) pruned the own core of a grain joined
+        # to its neighbour by a wide neck (above the neck it is smaller than the floor). Instead keep a core when the
+        # EDT height of its branch above the node where the branch merges into one with a higher maximum is
+        # >= alpha * r_granulo. All cores of one branch share that height, so spurious EDT tops along a ridge (low
+        # height) are removed while a wide-necked grain keeps its whole chain. Replaces both uses of the floor (node
+        # pruning and the extinction test).
+        cand &= height >= alpha * r_granulo
+    elif shape_space == "pruned":
         cand &= V >= ext_thr
     elif shape_space != "all":
         raise ValueError(shape_space)
+    v_max = None
+    if beta is not None:
+        # Phase 6c fix F2: upper cap on candidate volume, against percolating low-g nodes accepted by extinction first
+        v_max = beta * v_grain
+        cand &= V <= v_max
     with np.errstate(divide="ignore", invalid="ignore"):
         comp = np.where(S > 0, 36.0 * math.pi * V ** 2 / S ** 3, 0.0)
         g = np.where(cand & (r_max > 0), np.exp(-np.abs(np.log(r_max / r_granulo))) * comp, 0.0)
@@ -182,7 +232,7 @@ def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_marke
     is_max, ext = extinction(nodes, cpar, g, V, root)
     t_ext = time.time() - t1
     rmax_nodes, ext_r = nodes[is_max], ext[is_max]
-    passed = ext_r >= ext_thr
+    passed = ext_r >= ext_thr if selector == "volume" else np.ones(len(ext_r), dtype=bool)
     sel0, sext = rmax_nodes[passed], ext_r[passed]
     prio = np.lexsort((sel0, -g[sel0], -sext))
     acc, conflicts = resolve_nesting(sel0, prio, cpar, root)
@@ -270,7 +320,9 @@ def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_marke
         dyn, n_dyn = baseline_dyncut(edt, mask, v_grain)
         tifffile.imwrite(d / "labels_dyncut.tif", dyn.astype(np.uint16), compression="zlib")
     t4 = time.time()
-    rec = {"crop_id": crop_id, "shape_space": shape_space, "openrec": str(openrec_path), "gray": str(gray), "r_granulo": r_granulo, "s": s,
+    rec = {"crop_id": crop_id, "shape_space": shape_space if selector == "volume" else "height",
+           "selector": selector, "alpha": alpha, "beta": beta, "height_threshold": None if alpha is None else alpha * r_granulo,
+           "v_max": v_max, "openrec": str(openrec_path), "gray": str(gray), "r_granulo": r_granulo, "s": s,
            "specimen_fraction": float(specimen.mean()), **minfo, "v_grain": v_grain, "ext_threshold": ext_thr,
            "gt_used": False, "face_rule": face_rule, "n_nodes": int(nv), "n_internal_nodes": int(nv - nl), "n_candidates": int(cand.sum()),
            "n_regional_maxima": int(is_max.sum()), "n_ext_passed": int(passed.sum()),
@@ -302,9 +354,13 @@ def main(argv=None) -> int:
     ap.add_argument("--shape-space", choices=["pruned", "all"], default="pruned")
     ap.add_argument("--face-rule", choices=["flag", "reject"], default="flag")
     ap.add_argument("--no-baselines", action="store_true")
+    ap.add_argument("--selector", choices=["volume", "height"], default="volume",
+                    help="volume: frozen 6c (V >= V_ball(r/2) floor); height: fix F1, branch height >= alpha * r_granulo")
+    ap.add_argument("--alpha", type=float, help="height selector threshold, in units of r_granulo")
+    ap.add_argument("--beta", type=float, help="fix F2: candidate volume cap beta * 4/3 pi r_granulo^3 (off if omitted)")
     a = ap.parse_args(argv)
     rec = run(a.crop_id, a.openrec, a.gray, a.r_granulo, a.sf_markers, a.out, a.shape_space, a.face_rule,
-              not a.no_baselines)
+              not a.no_baselines, a.selector, a.alpha, a.beta)
     print(json.dumps(rec))
     return 0
 

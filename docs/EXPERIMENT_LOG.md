@@ -1004,3 +1004,15 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 - `scripts/face_merge_real.py` on dev 12 + test 52 → `results/edt_shapes/fixes/face_merges_{per_crop,summary}.csv`. Face-merge
   instances / pooled GT volume fraction, dev: frozen 6c 895 / 0.247, SF 1187 / 0.405, cpsam_v2 142 / 0.030; test: 3532 / 0.360,
   4114 / 0.510, 391 / 0.024. Nearly all involve an excluded grain (6c: 3531 of 3532 on test).
+
+## 2026-12-17 — Phase 6c fixes, F1: branch-height floor (alpha) — FAILED, no alpha chosen
+
+- `src/batos_v4/edt_shapes.py`: new `--selector height --alpha A` (candidate if EDT branch height above its merge node ≥ A·r_granulo;
+  replaces the V_ball(r/2) node pruning and extinction test; all g maxima kept) and `--beta B` (F2 cap). Tree/mask/prep untouched;
+  default `--selector volume` reproduces the frozen labels bit for bit (pairs_w0p8_s0_core). Driver `scripts/run_6c_fixes.py`.
+- Sweep α ∈ {0.1, 0.2, 0.3, 0.4} × (12 dev + 40 pairs + 50 ellipsoids), 408 runs, 0 failures, 28 min → `results/edt_shapes/fixes/grid_f1.csv`.
+  α 0.1: pairs 40/40 at F1 1.00 but 20 ellipsoid grains over-segmented (19 at AR 2.5). α 0.2: 0 split, w/r 0.8 pairs merged (0/10).
+  α 0.3–0.4: also w/r 0.6 lost. `pick-alpha` exits with FAIL, as the brief requires. No α chosen.
+- Diagnosis (α 0.1 runs, `alpha_window_heights.csv`): secondary branch heights of split ellipsoids 0.10–0.29 r_g overlap the heights
+  of the smaller sphere of w/r 0.8 pairs (≥ 0.105 r_g); no single threshold separates them.
+- Dev: α 0.1–0.2 keep TP 2807–2808, FP ≤ 1; face-merge instances 450 / 801 (frozen 895). The height selector also removes both collapses.
