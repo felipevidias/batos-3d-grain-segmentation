@@ -1042,3 +1042,15 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 - Face merges: 3325 instances, 0.340 of GT volume (previous 3532, 0.360; SF 4114, 0.510; cpsam_v2 391, 0.024). The selector fix removes
   only a small part; the face-as-EDT-background cause is untouched.
 - all_runs.csv: 544 rows `phase6c_fix_<variant>/<crop>` (grids f1, f2, f2_a0.2, f4) upserted (file left uncommitted, as before).
+
+## 2026-12-18 — Phase 6c fixes, F1b: convexity tie-break (digital solidity) — rule FAILED on dev by 1 FP
+
+- `edt_shapes.py --convexity S` (code a5e30b9): at merge nodes where two branches pass the α test, no split below if digital solidity
+  (voxels / lattice points in the convex hull of voxel centres) ≥ S. Run with α 0.1 (at 0.2 the w/r 0.8 branch never passes), β 8.
+- Sweep s ∈ {0.90, 0.93, 0.95, 0.97} × (40 pairs + 50 ellipsoids + 12 dev), 408 runs, 0 failures, 43 min → `grid_f1b.csv`, `pick_f1b.csv`,
+  `solidity_a0.1_b8_s0.95.csv`. Dev peak memory 5.5 GB (hull tests); run with --ram-gb 10.
+- s 0.90–0.95: 40/40 pairs at 1.00 (w/r 0.8 included) and 0 ellipsoid grains split; s 0.97: 3 AR 2.5 splits return. Dev 2808/1/0 at every s
+  (frozen 2808/0/0) → `pick-convexity` FAIL. The FP is a 205-voxel face fragment on EFRGP01_01_crop03 (98 % off GT), admitted by α 0.1
+  without a volume floor; no dev merge node is convex and dev labels are bit-identical to α 0.1.
+- Solidity: pair necks ≤ 0.806, contacts between ellipsoids ≤ 0.788, dev contacts ≤ 0.760; waists that split ellipsoids ≥ 0.95. Gap of about 0.14.
+- Proposed, not applied: a size floor on grown instances (< V_ball(r_g/2) dropped after flooding) to remove fragments.
