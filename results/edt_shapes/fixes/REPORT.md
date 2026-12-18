@@ -255,3 +255,14 @@ Most face-merges of every method contain no valid grain, or one valid grain plus
 grain` column is almost equal to the total. They are invisible to evaluate_v2 by construction. In GT volume they
 affect about a quarter of the dev crops and a third of the test crops for frozen 6c, about half for SF, and 2–3 % for
 Cellpose-SAM.
+
+## Open
+
+- **Bimodal sizes (two grain populations):** left for a later phase, as requested. E2 found one GT-free r_granulo per
+  pack; at the large mode the small grains get no core, and at the small mode the inherited mask covers only 44 % of a
+  small grain (`results/synth_shapes/REPORT.md` §5.2). Not addressed by F1–F4; α and β are both scaled by that single
+  r_granulo.
+- **Face merges:** a third of the test GT volume for 6c is still in instances that merge grains (mostly face-cut ones).
+  The selector fixes move this only slightly; padding the crop or a face-aware EDT is untested.
+- **Fragments without a volume floor:** α = 0.1 admits small mask fragments (dev FP in F1b). A size floor on grown
+  instances is proposed, not tested.
