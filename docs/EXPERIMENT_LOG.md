@@ -995,3 +995,12 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 - Ellipsoids: no split up to AR 2.5.
 - Proposed (not applied): an EDT-dynamics criterion instead of the volume floor on nodes; a multi-mode scale prior; a volume
   ceiling (or g-first ordering) against giant nodes. Each needs dev-only validation before test use.
+
+## 2026-12-17 — Phase 6c fixes, F3: face-merge metric (extra column, published F1 unchanged)
+
+- `src/batos_v2/evaluate_v2.py` is SHA-256-pinned by `configs/batos_paper_v3_scalefree.yaml` (`check_freeze()`), so the metric
+  is a new module, `src/batos_v2/face_merge.py`: `face_merges(pred, gt)` and `evaluate_with_face_merges()` (evaluate_v2 row
+  unchanged + columns). Face-merge = an instance covering ≥ 50 % of the in-crop volume of ≥ 2 GT grains (excluded ones included).
+- `scripts/face_merge_real.py` on dev 12 + test 52 → `results/edt_shapes/fixes/face_merges_{per_crop,summary}.csv`. Face-merge
+  instances / pooled GT volume fraction, dev: frozen 6c 895 / 0.247, SF 1187 / 0.405, cpsam_v2 142 / 0.030; test: 3532 / 0.360,
+  4114 / 0.510, 391 / 0.024. Nearly all involve an excluded grain (6c: 3531 of 3532 on test).
