@@ -51,6 +51,7 @@ regional maximum of g is then kept (nesting still resolved by extinction, then g
 B * V_grain. --convexity S (F1b): at a merge node where two branches pass the height test, the node's digital solidity
 (voxels / lattice points in the convex hull of its voxel centres) is computed; if >= S, no split below it (candidates
 outside its winning chain removed). Merge nodes above B * V_grain (8 V_grain without --beta) are not tested.
+--min-instance V: grown instances smaller than V voxels (or V = '<f>vg', f * V_grain) are dropped after the flooding.
 The default (--selector volume, no beta) is the frozen 6c of commit d17a969.
 Outputs <out>/<crop_id>/: labels.tif, labels_all.tif (no face rule), cores.tif, mask.tif, shapes.csv, contacts.csv,
 tree.npz, run.json; labels_hmax.tif and labels_dyncut.tif unless --no-baselines.
@@ -238,7 +239,8 @@ def convexity_tiebreak(par, alt, r_max, V, cand, edt, nl, root, s_thr, v_test_ma
 
 def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_markers: Path | None, out: Path,
         shape_space: str = "pruned", face_rule: str = "flag", baselines: bool = True, selector: str = "volume",
-        alpha: float | None = None, beta: float | None = None, convexity: float | None = None) -> dict:
+        alpha: float | None = None, beta: float | None = None, convexity: float | None = None,
+        min_instance: str | None = None) -> dict:
     if face_rule not in ("flag", "reject"):
         raise ValueError(face_rule)
     if selector not in ("volume", "height"):
@@ -374,6 +376,19 @@ def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_marke
         j = int(np.argmin(dists))
         pos[j // 2] = 0 if j % 2 == 0 else nmax[j // 2]
         face_rep[i] = bool(fg[tuple(pos)])
+    # Phase 6c fix (instance floor, 2026-12-18): drop grown instances smaller than v_min (voxels, or a fraction of V_grain
+    # given as '<f>vg'); their voxels become background and their cores are removed. Applied before the face rule output.
+    small = np.zeros(len(rep) + 1, dtype=bool)
+    v_min = None
+    if min_instance is not None:
+        v_min = float(min_instance[:-2]) * v_grain if str(min_instance).endswith("vg") else float(min_instance)
+        if v_min <= 0:
+            raise ValueError("--min-instance must be > 0")
+        sizes = np.bincount(inst.ravel(), minlength=len(rep) + 1)
+        small[1:] = sizes[1:] < v_min
+        inst[small[inst]] = 0
+        cores[small[cores]] = 0
+        face_rep = face_rep & ~small[1:]
     tifffile.imwrite(d / "labels_all.tif", inst.astype(np.uint16), compression="zlib")  # before the face rule
     drop = np.zeros(len(rep) + 1, dtype=bool)
     drop[1:] = face_rep if face_rule == "reject" else False
@@ -386,7 +401,7 @@ def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_marke
                            "rep_level": alt[rep], "r_max": r_max[rep], "V_core": V[rep], "S_core": S[rep],
                            "compactness_max": comp[sel], "compactness_core": comp[rep], "g": g[sel],
                            "extinction": sel_ext, "contrast_core": contrast[rep], "dark_core_voxels": dark[rep],
-                           "face": face_rep,
+                           "face": face_rep, "dropped_small": small[1:],
                            "instance_voxels": np.bincount(inst.ravel(), minlength=len(rep) + 1)[1:]})
     shapes.to_csv(d / "shapes.csv", index=False)
     # contacts
@@ -426,7 +441,8 @@ def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_marke
            "n_regional_maxima": int(is_max.sum()), "n_ext_passed": int(passed.sum()),
            "n_nesting_conflicts_dropped": int(conflicts), "n_selected": int(len(sel)),
            "n_face_flagged": int(face_rep.sum()), "n_face_rejected": int(drop.sum()),
-           "n_instances": int(len(rep) - drop.sum()),
+           "n_instances": int(len(rep) - drop.sum() - small.sum()), "min_instance": min_instance, "v_min": v_min,
+           "n_dropped_small": int(small.sum()),
            "n_contacts": int(len(rows)), "hmax_markers": n_hmax, "dyncut_regions": n_dyn,
            "seconds_extinction": round(t_ext, 1), "seconds_method": round(t2 - t0, 1),
            "seconds_hmax": round(t3 - t2, 1), "seconds_dyncut": round(t4 - t3, 1), "seconds_total": round(t4 - t0, 1),
@@ -457,9 +473,10 @@ def main(argv=None) -> int:
     ap.add_argument("--alpha", type=float, help="height selector threshold, in units of r_granulo")
     ap.add_argument("--beta", type=float, help="fix F2: candidate volume cap beta * 4/3 pi r_granulo^3 (off if omitted)")
     ap.add_argument("--convexity", type=float, help="fix F1b: no split below a merge node with digital solidity >= S")
+    ap.add_argument("--min-instance", help="drop grown instances smaller than this: voxels (e.g. 382) or '<f>vg' = f * V_grain")
     a = ap.parse_args(argv)
     rec = run(a.crop_id, a.openrec, a.gray, a.r_granulo, a.sf_markers, a.out, a.shape_space, a.face_rule,
-              not a.no_baselines, a.selector, a.alpha, a.beta, a.convexity)
+              not a.no_baselines, a.selector, a.alpha, a.beta, a.convexity, a.min_instance)
     print(json.dumps(rec))
     return 0
 

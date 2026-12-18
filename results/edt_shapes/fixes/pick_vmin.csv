@@ -1,0 +1,4 @@
+variant,min_instance,pairs_packs_f1_1,ellipsoid_over,ellipsoid_fp,ellipsoid_fn,pairs_fp,dev_tp,dev_fp,dev_fn,ok
+a0.1_b8_s0.93_m0.1vg,0.1vg,40,0,0,0,0,2808,0,0,True
+a0.1_b8_s0.93_m200,200,40,0,0,0,0,2808,1,0,False
+a0.1_b8_s0.93_m382,382,40,0,0,0,0,2808,0,0,True
