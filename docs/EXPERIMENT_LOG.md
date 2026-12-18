@@ -1069,3 +1069,16 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   dev / ellipsoid packs: 12/140, 32/376, 35/107. Dev mIoU (0.917) and dev face-merge instances (450) unchanged at every V_min.
 - Chosen V_min = 0.1 V_grain (both 382 and 0.1 V_grain pass; tie broken by scale: it is expressed in r_granulo like α and β, the
   fixed 382 would be 0.027–0.091 V_grain on test). No test data used for the choice.
+
+## 2026-12-18 — 6c-v2: 52 test crops, freeze (tag batos-6c-v2)
+
+- `run_6c_fixes.py run --variants a0.1_b8_s0.93_m0.1vg --set test --workers 3 --ram-gb 11` (code 7906bff): 52/52 ok, 1777 s, peak 5.7 GB.
+  `eval --tag 6cv2`; `scripts/report_6c_v2.py` → `results/edt_shapes/fixes/6cv2_*.csv`, `6cv2_tables.md`.
+- Pooled no-marker TP/FP/FN 8611/6/3, F1@0.50 0.9995 (frozen 6c 8534/2/80, 0.9952; F4 0.9954; SF 0.9067; cpsam_v2 0.9981). Seed-ignore
+  8613/4/1. Crop-macro F1@0.50 0.999 ± 0.003 (min 0.986), F1@0.75 0.982 (cpsam 0.997), mIoU 0.914, HD95 3.90 (frozen 5.98, cpsam 1.11).
+  Contacts vs authors P/R 0.642/0.999, vs GT 6-adj. 0.951/0.989. Face merges 2043 instances, GT volume fraction 0.180 (frozen 0.360,
+  cpsam 0.024). 24 crops better than frozen 6c, 2 worse, 26 equal.
+- Floor dropped 86 test instances and cost no FN (the 3 FN grains are 18–36 k voxels; best IoU 0.42–0.49 from one split and merges).
+  Convexity fired on 0/6039 test merge nodes.
+- Frozen as 6c-v2: `configs/batos_6c_v2.yaml` (selector + SHA-256 of edt_shapes.py and prep.py), `results/edt_shapes/fixes/6C_V2.md`,
+  tag `batos-6c-v2`. all_runs.csv: 52 rows `phase6c_fix_a0.1_b8_s0.93_m0.1vg/<test crop>` upserted (`scripts/upsert_6c_fix_runs.py`).
