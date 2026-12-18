@@ -77,3 +77,4 @@ results/**
 !results/**/
 !results/**/*.csv
 !results/**/*.md
+!results/compare_6c_cellpose/contact_sheet.png

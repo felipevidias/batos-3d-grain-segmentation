@@ -1107,3 +1107,19 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 - 64 crops: 105–520 cores filled per crop (median core 49–53 voxels EF, 210 EM, 430–460 EO), 1 component too large in total, 0 without
   shell; filled voxels 1.3 % (EF) to 3.5 % (EO) of the specimen. Figures (central z slice, zoom, profile): EFRGP01_00_crop04,
   EMRGP01_00_test01, EOSGP01_01_test05. Left as is: faint cores above the Otsu threshold (not in the low class); the fill has no noise texture.
+
+## 2026-12-18 — Grain-level comparison 6c-v2 vs Cellpose-SAM vs GT, 52 test crops (analysis only)
+
+- `scripts/compare_6c_cellpose.py extract --workers 6` then `figures` (batos env) → `results/compare_6c_cellpose/` (REPORT.md). No method change;
+  matching = evaluate_v2 no-marker fraction 0.50 via the evaluator's own functions. Reproduces pooled 6c-v2 8611/6/3, cpsam_v2 8613/32/1 and
+  contacts vs GT 6-adj. 0.951/0.989, 0.962/0.998 (the script stops otherwise).
+- 42 errors classified (auto rule + visual check of every gallery image, `data/error_review.csv`); added class "membrane". 6c-v2: FN = 2 face
+  merges (merged instance ignored by the fraction rule) + 1 GT doubtful; FP = 4 membrane + 2 GT doubtful. Cellpose: FN = 1 GT doubtful; FP = 19
+  face-cut slivers (counted because the outward offset puts their excluded fraction < 0.50), 8 membrane, 3 GT doubtful, 2 split tails.
+  No true miss. GT 261 of EORGP01_00_test01 (two spheres labelled as one) is the GT-doubtful grain in both.
+- Per grain: 6c-v2 IoU > Cellpose on 83.9 % (median 0.928 vs 0.898); requested face split < r_g is empty (min centroid face distance 10.9).
+  Signed surface distance median +0.03 (6c-v2, domain) vs +0.58 (Cellpose). Volume ratio 1.030 ± 0.138 (domain 0.993 ± 0.085) vs 1.096 ± 0.026;
+  within ±5 % 48.7 % vs 1.2 %. 19.5 % of matched 6c-v2 grains are face-merged (full-object median ratio 1.137).
+  EFSGP01_01_test05: 6c-v2 ~0.5 voxel undersized (crop median IoU 0.831). Not diagnosed.
+- No rows added to all_runs.csv (analysis, not a run). Committed: script, REPORT.md, contact_sheet.png, small CSVs; grains.csv (4 MB) and the
+  other PNGs left uncommitted.
