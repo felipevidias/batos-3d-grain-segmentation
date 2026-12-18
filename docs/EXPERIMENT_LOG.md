@@ -1139,3 +1139,30 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   p99 3.5. Interior top 20: 10 gap below / 10 above Otsu by the requested profile rule; 4 next to membrane; of the other 16: 8 bright
   contact (watershed/selector), 4 dark gap bridged by the mask (prep), 4 instance around a respected gap (watershed).
 - REPORT.md §3 annotated (P5 lobe = membrane; test05 cause). Item 3 of the request was cut off in the message ("3. If").
+
+## 2026-12-18 — 6c-v3 = 6c-v2 selector on the prep-lite mask: PASS, tag batos-6c-v3 (results/edt_shapes/6C_V3.md)
+
+- New `src/batos_v4/prep_lite.py` (GT-free):
+  - hull of the raw-grey Otsu foreground;
+  - specimen core = hull eroded by 1 r_g;
+  - Otsu on raw grey inside the core;
+  - fill holes;
+  - membrane removed in the band hull \ core by an opening with ball(r_g/2).
+- Deviation from the request: the eroded hull is not used to cut the mask. Cutting at it truncates 41/121 and 39/148 valid GT grains
+  by > 10 % (EOSGP01_00_test04, EFRGP01_00_test02).
+- `edt_shapes.py`: optional `--mask` / `--face-fg`; without them 6c-v2 reruns bit-identical (crop04: mask and labels_all).
+- `scripts/run_6c_lite.py run | eval | grains | report`, 64 crops.
+  - Runs: 28 crops with 2 workers / 6 GB until a system memory reap (which also stopped the E3 driver), then 3 workers / 11 GB.
+    Interrupted crops were redone.
+- Results:
+  - Dev 2808/0/0 (= v2).
+  - Test pooled 8613/4/1 vs v2 8611/6/3.
+  - Test crop-macro: mIoU 0.948 vs 0.914; HD95 1.36 vs 3.90; F1@0.75 0.998 vs 0.982.
+  - Test grain level: volume ratio 0.986 ± 0.034 (v2 0.993 ± 0.085), within ±5 % 0.918 (0.560); median signed surface
+    distance −0.019 (+0.028).
+  - Face-merge GT volume 0.093 (0.180).
+  - Membrane sheet (GT-bg bright component > 2 vox from GT grains) in instances 0.120 (0.968); membrane FPs 0 (4).
+  - 20 interior bleeding grains: median max outward 2.24 vs 4.24; bright-contact cases unchanged.
+- Remaining:
+  - membrane caps where grains press on the membrane;
+  - one new FP (EORGP01_01_test08, GT background near the z = 0 face, not classified).

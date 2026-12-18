@@ -162,3 +162,18 @@ The controls were picked as the crop with a typical 6c-v2 offset in each specime
 | `boundary/bleed_top20.csv`, `bleed_top20_boundary_crops.csv` | §2b top 20 (interior), §2a top 20 (boundary crops) |
 | `boundary/bleed_all_grains.csv` | all 6932 grains (not committed, 1 MB) |
 | `boundary/*.png` | `otsu_modes`, `edge_profiles`, `rerun_midpoint`, `bleed_profiles`, `bleed_slices`, `bleed_slices_boundary_crops` |
+
+## 3. Item 3: prep-lite (added 2026-12-18)
+
+The proposal from §1 and §2 was tested as `results/edt_shapes/6C_V3.md`: the 6c-v2 selector on a mask from the raw greyscale, inside a specimen without the membrane, with no openrec, subtraction or closing.
+- **Detection:** passes the rule on dev (2808/0/0) and test (8613/4/1 vs 8611/6/3). Tagged `batos-6c-v3`.
+- **Test, 6c-v2 → 6c-v3:**
+
+  | metric | 6c-v2 | 6c-v3 |
+  |---|---|---|
+  | mIoU | 0.914 | 0.948 |
+  | HD95 | 3.90 | 1.36 |
+  | grains with volume within ±5 % | 0.560 | 0.918 |
+  | membrane sheet in instances | 0.968 | 0.120 |
+  | membrane FPs | 4 | 0 |
+  | 20 interior bleeding grains, median max outward distance [vox] | 4.24 | 2.24 |

@@ -1,0 +1,4 @@
+method,matched grains,median signed surface dist. [vox],volume ratio mean ± SD,within ±5 %,membrane FPs (≥ 50 % membrane),FPs with membrane-sheet voxels,membrane sheet in instances,matched grains with ≥ 100 sheet voxels
+6c-v3 candidate prep-lite,2808,-0.005,0.986 ± 0.021,0.980,0,0,0.049,7
+6c-v2 (frozen),2808,-0.082,0.956 ± 0.042,0.369,0,0,0.980,186
+Cellpose-SAM (cpsam_v2),2808,+0.624,1.111 ± 0.017,0.002,0,0,0.008,1
