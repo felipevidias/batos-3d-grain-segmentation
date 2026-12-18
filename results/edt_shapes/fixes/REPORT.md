@@ -100,8 +100,29 @@ height selector removes them on its own (F1).
 - β = 5 and β = 8 leave every dev crop bit-identical to the frozen labels, so the cap never binds on dev. β = 3 changes
   2 dev crops (one more instance in total, one fewer face-merge), with no metric change at the shown precision.
 - **Chosen β = 8:** the largest cap in the grid that repairs both packs and leaves dev unchanged, which keeps the
-  widest margin for grains larger than r_granulo in other crops. The rule was stated here before any test run. With
-  no α chosen, F4 would use `v_b8`, the frozen selector plus the cap.
+  widest margin for grains larger than r_granulo in other crops. The rule was stated here before any test run.
+
+**Decision after F1/F2 (user, 2026-12-17): F4 uses α = 0.2.** w/r = 0.8 is documented as a known limit of the EDT-only
+criterion (§ Known limit). β was then picked again with α = 0.2 by the same rule (`grid_f2_a0.2.csv`, variants
+`a0.2_b3/b5/b8`, 12 dev + 2 collapsed packs, 42 runs, 0 failures):
+
+| | α = 0.2, no cap | α = 0.2, β = 3 | β = 5 | β = 8 |
+|---|---:|---:|---:|---:|
+| ellipsoid_ar1_s0_core F1@0.50 (instances) | 0.991 (253) | 0.991 (253) | 0.991 (253) | 0.991 (253) |
+| ellipsoid_ar1p3_s3_nocore F1@0.50 (instances) | 1.000 (278) | 1.000 (278) | 1.000 (278) | 1.000 (278) |
+| dev no-marker TP / FP / FN | 2807 / 0 / 1 | 2807 / 0 / 1 | 2807 / 0 / 1 | 2807 / 0 / 1 |
+| dev crops bit-identical to α = 0.2 without cap | — | 3 / 12 | 12 / 12 | 12 / 12 |
+
+At α = 0.2 the collapsed packs are already recovered without a cap. β = 3 changes 9 dev crops (no change in the
+counts); β = 5 and 8 change none. **F4 configuration: α = 0.2, β = 8** (`a0.2_b8`). The cap is a guard here: it is not
+active on dev or on the two packs.
+
+### Known limit: wide necks (w/r = 0.8)
+
+At α = 0.2, a pair of spheres joined by a neck of radius 0.8 r is merged. The smaller sphere's branch rises only
+0.105–0.15 r_granulo above the neck, about the same depth as the waist branch of a 2.5:1 ellipsoid (0.10–0.29 r_granulo,
+F1 diagnosis). Any criterion that reads only the EDT depth shares this ambiguity: it cannot tell a pinched pair from an
+elongated grain of the same depth profile. F1b tests whether a shape cue (convexity) resolves it.
 
 ## F3. Face-merge metric (extra column, published F1 unchanged)
 
