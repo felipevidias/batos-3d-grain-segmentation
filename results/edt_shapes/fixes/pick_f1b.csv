@@ -1,0 +1,5 @@
+variant,convexity,pairs_packs_f1_1,pairs_min_f1,ellipsoid_over,ellipsoid_under_valid,ellipsoid_min_f1,dev_tp,dev_fp,dev_fn,ok
+a0.1_b8_s0.9,0.9,40,1.0,0,0,0.9859154929577464,2808,1,0,False
+a0.1_b8_s0.93,0.93,40,1.0,0,0,0.9859154929577464,2808,1,0,False
+a0.1_b8_s0.95,0.95,40,1.0,0,0,0.9859154929577464,2808,1,0,False
+a0.1_b8_s0.97,0.97,40,1.0,3,0,0.9859154929577464,2808,1,0,False

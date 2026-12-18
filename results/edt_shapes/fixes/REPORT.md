@@ -78,6 +78,71 @@ Side effects seen on the way (for the record, not a reason to choose):
   at α = 0.3–0.4. This is consistent with the E1 hypothesis: face-cut grains lose their own core under the volume floor,
   and a low height floor gives it back.
 
+## F1b. Convexity tie-break on top of the height floor — rule FAILED on dev by 1 FP; synthetic criteria met for s = 0.90–0.95
+
+Change (`--convexity S`, with `--selector height --alpha 0.1 --beta 8`): at each merge node where the winning child and at
+least one other child are candidates (both branches pass the α test), compute the node's digital solidity = its voxels /
+the lattice points inside the convex hull of its voxel centres (`scipy.spatial.ConvexHull`; exactly 1 for a digitally
+convex set, checked on balls and ellipsoids). The node is the component of {EDT ≥ its level}. If solidity ≥ S, nothing
+below the node is split (candidates outside its winning chain are removed); otherwise the selector decides as before.
+Merge nodes larger than β·V_grain are not tested. Every tested node is written to `merge_nodes.csv`.
+
+α = 0.1, not the 0.2 of F4: at α = 0.2 the smaller sphere of a w/r = 0.8 pair never passes the α test, so the tie-break
+could not reach those pairs. β = 8 as chosen in F2.
+
+Sweep: 4 s × (40 pairs + 50 ellipsoids + 12 dev) = 408 runs, 0 failures, 43 min (`grid_f1b.csv`). Rule (`pick_f1b.csv`,
+fixed before the run): 40/40 pairs packs at F1 = 1.00, 0 over-segmented valid ellipsoid grains, and no loss on dev against
+frozen 6c (no-marker TP/FP/FN 2808/0/0).
+
+| | s = 0.90 | s = 0.93 | s = 0.95 | s = 0.97 |
+|---|---:|---:|---:|---:|
+| pairs packs at F1 = 1.00 (of 40) | 40 | 40 | 40 | 40 |
+| ellipsoids a/b = 1.0: F1 / over-segmented / FP | 1.000 / 0 / 0 | 1.000 / 0 / 0 | 1.000 / 0 / 0 | 1.000 / 0 / 0 |
+| ellipsoids a/b = 1.3: F1 / over-segmented / FP | 1.000 / 0 / 1 | 1.000 / 0 / 1 | 1.000 / 0 / 1 | 1.000 / 0 / 1 |
+| ellipsoids a/b = 1.6: F1 / over-segmented / FP | 1.000 / 0 / 0 | 1.000 / 0 / 0 | 1.000 / 0 / 0 | 1.000 / 0 / 0 |
+| ellipsoids a/b = 2.0: F1 / over-segmented / FP | 0.999 / 0 / 2 | 0.999 / 0 / 2 | 0.999 / 0 / 2 | 0.999 / 0 / 2 |
+| ellipsoids a/b = 2.5: F1 / over-segmented / FP | 0.996 / 0 / 11 | 0.996 / 0 / 11 | 0.996 / 0 / 11 | 0.995 / 3 / 15 |
+| convex merge nodes (ellipsoid packs) | 31 | 30 | 30 | 24 |
+| dev TP / FP / FN (frozen 2808 / 0 / 0) | 2808 / 1 / 0 | 2808 / 1 / 0 | 2808 / 1 / 0 | 2808 / 1 / 0 |
+| dev convex merge nodes / labels identical to α = 0.1 | 0 / 12 of 12 | 0 / 12 of 12 | 0 / 12 of 12 | 0 / 12 of 12 |
+| dev mIoU / HD95 (crop-macro) / face-merge instances | 0.917 / 2.27 / 450 | 0.917 / 2.27 / 450 | 0.917 / 2.27 / 450 | 0.917 / 2.27 / 450 |
+
+**Result: `pick-convexity` exits with FAIL**, but only on the dev criterion. s = 0.90, 0.93 and 0.95 meet both synthetic
+criteria: all 40 pairs packs at 1.00, including w/r = 0.8, and no ellipsoid split. s = 0.97 lets 3 AR 2.5 grains split
+again. Dev is 2808 / 1 / 0 at every s.
+
+The dev FP is not caused by convexity. No dev merge node reaches s ≥ 0.90, and the dev labels are bit-identical to
+α = 0.1 without the tie-break. It is a 205-voxel instance on EFRGP01_01_crop03 at the crop face (z 1–10), 98 % outside
+any GT grain, with a core of r_max 2 and 12 voxels. α = 0.1 has no volume floor, so a small mask fragment with a
+2-voxel EDT bump becomes an instance. The 14 FPs on AR 1.3–2.5 ellipsoid packs (no FN, no merges) are presumably of the
+same kind; they were not inspected one by one.
+
+Solidity of the tested merge nodes (from the s = 0.95 runs; solidity does not depend on s; `solidity_a0.1_b8_s0.95.csv`).
+Groups are classified with GT by the two branch tops (first voxel of the winning child and of the other passing child):
+in different grains = a contact or neck that should split, in the same grain = a waist that should not. The
+classification is approximate near grain boundaries.
+
+| group | merge nodes | min | 5 % | median | 95 % | max | ≥ 0.90 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| pair necks (pairs packs, tops in different grains) | 911 | 0.513 | 0.561 | 0.615 | 0.675 | 0.806 | 0 |
+| contacts between ellipsoids (different grains) | 3793 | 0.094 | 0.190 | 0.425 | 0.582 | 0.788 | 0 |
+| within-ellipsoid merge nodes, AR 2.0–2.5 (same grain) | 87 | 0.256 | 0.269 | 0.702 | 1.000 | 1.000 | 31 |
+| within-ellipsoid merge nodes, AR 1.0–1.6 (same grain) | 51 | 0.175 | 0.253 | 0.525 | 0.667 | 0.711 | 0 |
+| dev: contacts between grains | 2158 | 0.139 | 0.262 | 0.463 | 0.575 | 0.760 | 0 |
+| dev: within one GT grain | 118 | 0.212 | 0.309 | 0.510 | 0.588 | 0.626 | 0 |
+
+- Pair necks, w/r = 0.8 included, never exceed 0.806 (w/r = 0.8 alone: max 0.806). At the merge level the
+  node is two eroded cores joined by a pinched neck, far from convex.
+- The waists that made 6c split ellipsoids at α = 0.1 all have solidity ≥ 0.95: at s ≤ 0.95 no split remains, and at
+  0.97 three come back. The within-grain group above also holds waists that never caused a split (their branch was not
+  selected), which explains its low tail.
+- Separation on these packs: necks and contacts ≤ 0.81, splitting waists ≥ 0.95. A gap of about 0.14, with s = 0.90–0.95
+  inside it. On dev no contact node exceeds 0.76, so the tie-break never fires there.
+
+What would close the dev gap (proposed, not applied): restore a size floor, but on the grown instance rather than on tree
+nodes (drop instances < V_ball(r_granulo/2) = 382 voxels after flooding; the F1 diagnosis already pointed this way). That
+removes fragments without pruning the core of a wide-necked grain. It would need the same dev + synthetic sweep before use.
+
 ## F2. Upper volume cap on candidates (β)
 
 Change (`--beta B`): candidates with V > B·(4/3)π·r_granulo³ = B·V_grain are removed before extinction. F1 chose no α,
