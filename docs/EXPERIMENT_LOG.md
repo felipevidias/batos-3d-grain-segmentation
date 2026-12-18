@@ -1092,3 +1092,18 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   cut-back adds 38 no-marker FPs (451 under seed-ignore): slivers of halo grains (core outside the crop, median 7 voxels inside).
   With the tiling ownership rule (instance kept only if its core is in the crop; mode 'owned' added to the script), FP 0 / 0 and 10 face merges.
 - Conclusion: the face merges come from the crop face acting as EDT background; a full-volume tiling with halo + core ownership removes them.
+
+## 2026-12-18 — E3 dark-core ablation, step 1: core-free crops (dev 12 + test 52)
+
+- `scripts/make_nocore_crops.py --set dev test --workers 3` (GT-free): specimen mask and grain class of `batos_v3.scale.estimate`; dark core =
+  6-connected component of fill_holes(grain) \ grain inside the specimen (low-intensity class strictly enclosed by grain), volume
+  < 0.1 V_grain (r_granulo of the same estimate). → `C:\BA_TOS_DATA\crops_nocore\`, `crops_test_nocore\` (gray.tif, filled.tif, nocore.json),
+  manifests `data/metadata/crops_nocore.json`, `crops_test_nocore.json`, `crops_manifest_nocore.csv`; per-crop stats `results/nocore/fill_stats.csv`.
+- Deviation from the brief's literal fill (core voxels only, 3-voxel ring median), decided after the crop04 figure: the literal fill
+  leaves the partial-volume rim (ring at distance 1 median 38.7 k, distance 2 45.5 k, grain 48.1 k), i.e. a dark annulus around a bright
+  plug, still a closed dark shape inside the grain (`results/nocore/figs/EFRGP01_00_crop04_z100_literal_rim0.png`). Applied: fill
+  = core + grain voxels within distance 2 of it and closer to it than to the pore space; value = median of the 3-voxel shell outside that
+  (distance 2–5). Ring outside the fill afterwards 49.1–50.1 k (grain 48.9–49.7 k) on every specimen. `--rim 0` keeps the literal version.
+- 64 crops: 105–520 cores filled per crop (median core 49–53 voxels EF, 210 EM, 430–460 EO), 1 component too large in total, 0 without
+  shell; filled voxels 1.3 % (EF) to 3.5 % (EO) of the specimen. Figures (central z slice, zoom, profile): EFRGP01_00_crop04,
+  EMRGP01_00_test01, EOSGP01_01_test05. Left as is: faint cores above the Otsu threshold (not in the low class); the fill has no noise texture.
