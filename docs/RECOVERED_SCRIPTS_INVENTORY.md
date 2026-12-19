@@ -137,7 +137,7 @@ Method: `git show main:src/batos/<f>.py` vs `git show origin/batos-ls-auto-tile-
 | `batos_preprocess.py`, `batos_watershed_distance.py`, `batos_instance_metrics.py`, `count_tiff_labels.py` | identical (ignoring whitespace) |
 | `batos_background.py` | algorithmically identical. `main` lost the shebang and the 19-line docstring (`filter_tos_seed_background_reject_v14.py`, "Patch v14", which explains the border-connected background rejection). |
 | `batos_markers.py` | algorithmically identical. `main` lost the shebang and the docstring (`internal_dark_to_markers_batos.py`; it notes the flattened input was "lambda=15"). |
-| `batos_evaluate_against_gt.py` | **`main` is broken**: commit `324faaa` "Clean up imports" removed `argparse, csv, Path, numpy, tifffile`, so the script fails with NameError. Logic otherwise identical. Not fixed (frozen-code rule). New work must use the pilot-branch version or a new evaluator. |
+| `batos_evaluate_against_gt.py` | **`main` is broken**: commit `473bde1` "Clean up imports" removed `argparse, csv, Path, numpy, tifffile`, so the script fails with NameError. Logic otherwise identical. Not fixed (frozen-code rule). New work must use the pilot-branch version or a new evaluator. |
 
 Conclusion: the repo `src/batos` modules equal the Linux `CodeReport_LysandreMacke` versions on that branch. So `internal_dark` (boundary rejection) and `baseline_existing` markers can be regenerated from them. Caveat: the branch snapshot is the BA-TOS-LS-AUTO tile pilot commit `413920f`, and whether E13 used exactly this revision cannot be proven.
 

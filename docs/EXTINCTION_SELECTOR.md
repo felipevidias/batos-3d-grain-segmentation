@@ -1,7 +1,7 @@
 # Phase 5c — extinction-based marker selection (development crop only)
 
 Date 2026-11-06. Code: `src/batos_v2/extinction_selector.py` (selector), `src/batos_v2/extinction_run.py` (driver),
-commit 790b0a6. Frozen code untouched. Crop: **EFRGP01_00_crop04 only** (development crop). Results:
+commit 4e65435. Frozen code untouched. Crop: **EFRGP01_00_crop04 only** (development crop). Results:
 `results/extinction/EFRGP01_00_crop04_summary.csv`, `results/extinction/r_est_vs_gt_radius.csv`, 6 rows in
 `results/all_runs.csv` (`phase5c_extinction_*`). Runs: `C:\BA_TOS_DATA\runs\extinction\<variant>\EFRGP01_00_crop04\`.
 
@@ -101,7 +101,7 @@ that the openrec radius is the most sensitive single setting (factor 0.75 collap
 
 ## 7. Follow-up A (2026-11-06): uniqueness and scale window — target not met
 
-Code commit 37c9b83 (`extinction_selector.py` variants `volume_unique`, `volume_unique_scale`; `extinction_run.py`
+Code commit 5329fd2 (`extinction_selector.py` variants `volume_unique`, `volume_unique_scale`; `extinction_run.py`
 multi-crop). Crops: crop04 plus both crop05. Results: `results/extinction/summary.csv` (supersedes
 `EFRGP01_00_crop04_summary.csv`, adds grains split), rows in `results/all_runs.csv` (`phase5_extinction_*`).
 Both variants are ranked by volume extinction, and both rules are applied **before** the top-K = 3600 cut.

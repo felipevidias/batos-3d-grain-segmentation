@@ -1,6 +1,6 @@
 # Phase 5b side study — GT-free scale estimator and the crop05 failure
 
-Date 2026-11-06. Crops: EFRGP01_00_crop04, EFRGP01_00_crop05, EFRGP01_01_crop05 only. Code (commit 37c9b83):
+Date 2026-11-06. Crops: EFRGP01_00_crop04, EFRGP01_00_crop05, EFRGP01_01_crop05 only. Code (commit 5329fd2):
 `src/batos_v2/scale_granulo.py` (estimators), `src/batos_v2/openrec_lowmem.py` (exact low-memory openrec),
 `src/batos_v2/scale_rerun.py` (frozen pipeline with a new openrec radius). Tables: `results/scale/scale_estimates.csv`,
 `results/scale/<crop>_granulo.json` (full pattern spectra), `results/scale/rerun_summary.csv`; 6 rows in

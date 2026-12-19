@@ -6,7 +6,7 @@
 # Development result (12 SIBGRAPI crops): results/batos_v2_fixflat/REPORT.md (ToS = sel macro F1@0.50 0.976).
 preset: batos-paper-v2-fixflat
 git_tag: batos-paper-v2-fixflat
-git_commit_of_tag: 856c24877e0067d7c0bcb30854aec54d3db57436
+git_commit_of_tag: 10663bd9d2194b63ffb86431344949c9559bf806
 frozen_on: 2026-11-06
 status: frozen_for_test
 

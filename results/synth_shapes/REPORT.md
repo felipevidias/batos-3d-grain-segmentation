@@ -1,8 +1,8 @@
 # Phase 6c E2 — synthetic geometric packs: 6c vs BA-TOS-SF vs Cellpose-SAM
 
-2026-12-17. Branch `journal-extension`. 6c method code d17a969 (frozen before the 52 test crops, not changed or tuned
+2026-12-17. Branch `journal-extension`. 6c method code 6a31908 (frozen before the 52 test crops, not changed or tuned
 here; `--face-rule flag --no-baselines`). BA-TOS-SF = frozen `batos_v3` v3 after `check_freeze()`. Cellpose-SAM = `cpsam_v2`
-default config. Generator `scripts/make_synth_shapes.py` (commit 1e7ae07), evaluator `scripts/evaluate_synth_shapes.py`.
+default config. Generator `scripts/make_synth_shapes.py` (commit a58d33a), evaluator `scripts/evaluate_synth_shapes.py`.
 
 ## 1. Setup
 

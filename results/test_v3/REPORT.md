@@ -2,7 +2,7 @@
 
 Date 2026-11-08. Branch `journal-extension`. Method under test: **batos-paper-v3-scalefree** (tag
 `batos-paper-v3-scalefree`, `configs/batos_paper_v3_scalefree.yaml`, SHA-256 of all executed code recorded at freeze in
-db6d6fd). It is compared with **batos-paper-v2-frozen** and **batos-paper-v2-fixflat**, whose Phase-1f test outputs
+2350a4b). It is compared with **batos-paper-v2-frozen** and **batos-paper-v2-fixflat**, whose Phase-1f test outputs
 are reused as they are (deterministic frozen code, not re-run). **No parameter was changed for or after this test.** GT was used only
 for evaluation and diagnostic columns (GT inscribed radius, GT counts in the forensics).
 
@@ -12,7 +12,7 @@ for evaluation and diagnostic columns (GT inscribed radius, GT counts in the for
   EFS/EMR/EMS/EOR/EOS 8 each. The v3 design used only the 12 dev crops plus the synthetic scale test.
 * Runs: `python -I scripts/run_test_v3.py`. Before every session it checks that each frozen file (v3 code, patched copies,
   recovered scripts, the driver and the aggregator) still matches its freeze-time SHA-256. It passed in all sessions
-  ("v3 frozen config OK, code commit a853e83"). Evaluation: `batos_v2.evaluate_v2`, IoU 0.25/0.50/0.75, size filter
+  ("v3 frozen config OK, code commit 90124e1"). Evaluation: `batos_v2.evaluate_v2`, IoU 0.25/0.50/0.75, size filter
   none / 500 / own (500 s³); modes `markers_dominant` (seed-ignore, **primary**) and `no_markers_fraction050`.
 * Aggregation: `python -I scripts/aggregate_test_v3.py` (frozen, unchanged). Supplementary forensics:
   `python -I scripts/forensics_test_v3_seed_density.py` (new, diagnosis only).

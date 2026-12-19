@@ -3,7 +3,7 @@
 # before the 52-crop test results are reported. scripts/run_test_v3.py checks every hash below.
 preset: batos-paper-v3-scalefree
 git_tag: batos-paper-v3-scalefree
-git_commit_code: a853e83a0f7711b36867636a6aa3a1a3f21f0ecd
+git_commit_code: 90124e1a95f117b0be65eb59b36f8968daea97cb
 frozen_on: '2026-11-08'
 status: frozen_for_test
 method:

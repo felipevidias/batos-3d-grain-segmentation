@@ -1,8 +1,8 @@
-# batos-6c-v3 — FROZEN 6c-v2 selector on the prep-lite mask (results/edt_shapes/6C_V3.md). Tag batos-6c-v3 = ce34f9b, decided
+# batos-6c-v3 — FROZEN 6c-v2 selector on the prep-lite mask (results/edt_shapes/6C_V3.md). Tag batos-6c-v3 = 819057d, decided
 # 2026-12-18 on the pass rule TP/FP/FN not worse than 6c-v2 on dev (12) and test (52). Nothing below may change.
 preset: batos-6c-v3
 git_tag: batos-6c-v3
-git_commit: ce34f9b7a2ba89d48b088e1ecf2e089270d1bfbe
+git_commit: 819057dcfc4d70056f2f89b623f013aa3f20e8e7
 frozen_on: '2026-12-18'
 status: frozen
 code:

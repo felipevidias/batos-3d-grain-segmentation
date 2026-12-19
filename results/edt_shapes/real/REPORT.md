@@ -1,7 +1,7 @@
 # Phase 6c on real data: dev (12 crops) and held-out test (52 crops)
 
 6c = EDT max-tree, grainness + shape-space extinction, cores flooded on −EDT (`src/batos_v4/edt_shapes.py`). It was frozen at
-commit d17a969 before any test crop was processed; nothing was tuned on test. SF and Cellpose-SAM numbers are the stored ones.
+commit 6a31908 before any test crop was processed; nothing was tuned on test. SF and Cellpose-SAM numbers are the stored ones.
 Per-crop and per-specimen tables: `tables.md`, `per_crop.csv`. Protocol: evaluate_v2 no-marker (fraction 0.50), size filter off.
 
 ## Result

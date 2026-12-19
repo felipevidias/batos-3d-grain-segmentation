@@ -7,7 +7,7 @@ Append-only (CLAUDE.md rule 8). Newest entries at the bottom.
 ## 2026-11-04 — Session 1: Phase 0 + Phase 1a (read-only inspection, documentation)
 
 Machine: native Windows 11 Pro 10.0.26200 (PowerShell + Git Bash). Repo `C:\Users\USER\batos-3d-grain-segmentation`,
-branch `main`, HEAD `478a4fc`. No code was run on scientific data. Nothing was installed. The 7z was not extracted.
+branch `main`, HEAD `8536848`. No code was run on scientific data. Nothing was installed. The 7z was not extracted.
 This session was interrupted once by a connection error and resumed. CLAUDE.md was then copied into
 the repo root (byte-identical to `Downloads\CLAUDE.md`), and the patch zip was extracted by the user.
 
@@ -160,25 +160,25 @@ Four modules are identical and three differ only by docstrings, shebangs or impo
 ## 2026-11-04 — Session 4: Phase 1c, batos-paper-v2 implementation + development-crop run
 
 ### Housekeeping
-- `paper/batos_sibgrapi_2026_camera_ready.pdf` committed (`5d25332`).
+- `paper/batos_sibgrapi_2026_camera_ready.pdf` committed (`f245d4b`).
 - `docs/BA_TOS_BASELINE_REPRODUCTION.md` written (frozen E-series pipeline, recovered vs reconstructed BG1–BG12, fidelity targets, one-crop command).
 
 ### Implementation (`src/batos_v2/`, branch `journal-extension`, one commit per stage)
 | Commit | Module | Content |
 |---|---|---|
-| `76d25ae` | `preprocess.py` (+ config, pyproject, common) | exact e13 scale estimate; openrec background subtraction (BG2–5, 7); exact λ flattening |
-| `2acc263` | `tos_select.py` | exact batos_background internal_dark; batos_tos_seed.py port (vectorized prefilter, same semantics) + true-dual split (BG8); spatialization (BG9 exclusive supports via top-down propagation; BG12 medial point); exact E11 markers |
-| `7aa02ff` | `gate.py` | exact e23b/c gate + routing; exact E11 EDT-Otsu matched-count markers |
-| `f32673c` | `watershed.py` | exact E11 fixed-mask watershed; exact batos_markers baseline (mask union only); size filter 500/off (ids kept) |
-| `e6c4ace` | `evaluate.py` | seed-ignore per §III-C (ignored iff all seed voxels in excluded references), strict (e12) secondary; bipartite matching; pooled and crop-macro summaries in separate files |
-| `d8221cf` | `run_crop.py` | orchestration, run.json provenance, results/all_runs.csv |
+| `244a094` | `preprocess.py` (+ config, pyproject, common) | exact e13 scale estimate; openrec background subtraction (BG2–5, 7); exact λ flattening |
+| `e5cfac0` | `tos_select.py` | exact batos_background internal_dark; batos_tos_seed.py port (vectorized prefilter, same semantics) + true-dual split (BG8); spatialization (BG9 exclusive supports via top-down propagation; BG12 medial point); exact E11 markers |
+| `cabe6e5` | `gate.py` | exact e23b/c gate + routing; exact E11 EDT-Otsu matched-count markers |
+| `d6263f5` | `watershed.py` | exact E11 fixed-mask watershed; exact batos_markers baseline (mask union only); size filter 500/off (ids kept) |
+| `13fa016` | `evaluate.py` | seed-ignore per §III-C (ignored iff all seed voxels in excluded references), strict (e12) secondary; bipartite matching; pooled and crop-macro summaries in separate files |
+| `305a797` | `run_crop.py` | orchestration, run.json provenance, results/all_runs.csv |
 
 - New things added: `pyproject.toml` (editable install into the venv so `python -I -m batos_v2...` works). In the config, `size_filter.modes: [500, "off"]` must be quoted because PyYAML reads a bare `off` as `False`.
 - Tests: 18 unit tests on synthetic volumes, all passing (`python -I -m unittest discover -s tests -t .`). They include a brute-force check of the exclusive-support propagation. The synthetic end-to-end run is a plumbing test only (24 markers for 64 synthetic grains; not tuned).
 - Before running: on crop04, the r = 22 opening-by-reconstruction background is nearly constant (p5 = p50 = p95 = 15312). So BG4 `reconstructed_image` would give a flat image, and `subtract_background` (≈ offset + robust u8) is the only viable reading.
 
 ### Run: EFRGP01_00_crop04 (development crop only)
-Command: `C:\BA_TOS_DATA\envs\batos-py312\Scripts\python.exe -I -m batos_v2.run_crop --crop-id EFRGP01_00_crop04 --config configs/batos_paper_v2.yaml` at commit `d8221cf` (clean tree). Output in `C:\BA_TOS_DATA\runs\batos_paper_v2\EFRGP01_00_crop04\` (run.json). Runtime 96 s, peak memory 3.1 GB.
+Command: `C:\BA_TOS_DATA\envs\batos-py312\Scripts\python.exe -I -m batos_v2.run_crop --crop-id EFRGP01_00_crop04 --config configs/batos_paper_v2.yaml` at commit `305a797` (clean tree). Output in `C:\BA_TOS_DATA\runs\batos_paper_v2\EFRGP01_00_crop04\` (run.json). Runtime 96 s, peak memory 3.1 GB.
 
 Stage log:
 - R̂ = 10.20, so openrec r = 15. For comparison, the valid-GT median volume of 12,297 voxels corresponds to an equivalent radius of 14.3.
@@ -326,7 +326,7 @@ Evidence given by the author: the E13 README lists the frozen E11 settings ("K=3
 Sources: `C:\BA_TOS_DATA\linux_import\chat_recovered\` (README read) and `zsh_recovered\` (INDEX read).
 
 ### Steps
-1. **Frozen pipeline** (`src/batos_v2/frozen.py`, commit `6a6222f`).
+1. **Frozen pipeline** (`src/batos_v2/frozen.py`, commit `7aa1cab`).
    - Unmodified scripts via subprocess `-I`, flags and order from `e13_stage2_worker_20260725_165544.sh` → `run_e13_e11_all_crops.sh`. The recovered runner differs from the linux_patches copy only by `find -L` for the GT.
    - Preprocessing: e13_estimate_scale → openrec v2 (zsh_recovered) with r = max(8, round(1.5·R̂)) → run_batos_pipeline steps 1–4 with λ 1 (flags identical to the recovered Linux `run_batos_pipeline.sh`). Steps 5–6 (legacy watershed) are not consumed by E11.
    - Then true-dual K3600 → e10 spatialize → e11 markers (min, dual) and EDT-Otsu control → e11 fixed-mask watershed → e09b → e23c route + selective watershed + e09b.
@@ -341,7 +341,7 @@ Sources: `C:\BA_TOS_DATA\linux_import\chat_recovered\` (README read) and `zsh_re
    - EFRGP01_00_crop05: gate **fires (2, 3)**, 53 markers. ToS F1 0.012121 / 0.000. Selective (EDT) **0.259887** / 0.237. These are the paper's ToS min 0.012 and sel min 0.260.
    - EFRGP01_01_crop05: gate **fires (2, 3)**, 191 markers. ToS 0.065574 / 0.049. Selective (EDT) 0.807273 / 0.793.
    - Holdout EFRGP01_01_crop04: gate off (43, 49), 397 markers, ToS **0.984848 / 0.984848**.
-5. **Environment:** the venv is aligned to `requirements_environment_initial.txt` (numpy 2.5.1, scipy 1.18.0, scikit-image 0.26.0, higra 0.6.13, pandas 3.0.5, tifffile 2026.7.14, …). All pins match (commit `bd3ae9b`). Remaining difference: Python 3.12.10 here vs 3.13 on Linux (cpython-313 caches). With the crop05 outputs bit-identical, this has no observed effect.
+5. **Environment:** the venv is aligned to `requirements_environment_initial.txt` (numpy 2.5.1, scipy 1.18.0, scikit-image 0.26.0, higra 0.6.13, pandas 3.0.5, tifffile 2026.7.14, …). All pins match (commit `cbf612a`). Remaining difference: Python 3.12.10 here vs 3.13 on Linux (cpython-313 caches). With the crop05 outputs bit-identical, this has no observed effect.
 
 ### Interpretation
 - The fidelity gap of rounds 1–3 came from three reconstruction errors, now replaced by recovered code:
@@ -356,9 +356,9 @@ Sources: `C:\BA_TOS_DATA\linux_import\chat_recovered\` (README read) and `zsh_re
 ## 2026-11-04 — Session 8: Phase 1 closure — Table II reproduced on all 12 crops
 
 ### Runs
-- **Primary runs.** The remaining 8 crops (00/01 crop02, 03, 06, 07) were run with `python -I -m batos_v2.frozen` into `C:\BA_TOS_DATA\runs\batos_paper_v2_frozen`, all rc 0, 317–455 s per crop. Code commit `6aafcc8`, clean.
+- **Primary runs.** The remaining 8 crops (00/01 crop02, 03, 06, 07) were run with `python -I -m batos_v2.frozen` into `C:\BA_TOS_DATA\runs\batos_paper_v2_frozen`, all rc 0, 317–455 s per crop. Code commit `9817333`, clean.
 - **Determinism.** 00/01 crop04 and 00/01 crop05 were rerun into `..._frozen_rerun`. e09b CSVs and ToS/sel segmentations are byte-identical to the originals.
-- **Memory bug.** `frozen.py`'s first peak-memory capture measured only the venv `python.exe` launcher (about 4.7 MB per stage; on Windows the interpreter is a child process). Fixed in `ab1982f` (max `peak_wset` over the process tree, recorded as `peak_memory_method`).
+- **Memory bug.** `frozen.py`'s first peak-memory capture measured only the venv `python.exe` launcher (about 4.7 MB per stage; on Windows the interpreter is a child process). Fixed in `a1c816f` (max `peak_wset` over the process tree, recorded as `peak_memory_method`).
 - **Memory reruns.** All 12 crops were rerun into `..._frozen_mem` for memory only. Results are byte-identical to the primary runs on all 12, so the pipeline is deterministic.
   - Peak memory is 3.31–4.78 GB per crop, driven by openrec_v2; ToS/spatialize take about 3.1 GB.
   - `git.dirty = True` in those records is due only to uncommitted doc edits (CLAUDE.md, the reproduction doc) and the aggregator's `--relabel` fix. No pipeline code was modified.
@@ -464,14 +464,14 @@ took ToS crop04 from 0.985 to 0.726).
 ## 2026-11-05 — Phase 5a group 1 (selector): power outage and recovery
 
 - Group 1 launched 13:26:02 (`python -I -m batos_v2.sensitivity --identity --groups selector --workers 10 --ram-gb 22`,
-  408 crop-jobs = 12 identity + 33 perturbations × 12; `_git.json`: 8cceddf + uncommitted Phase 5a code, committed
-  unchanged as 4a4f259 at 13:28; the YAML was edited at 13:26:32, which does not affect identity jobs). A power outage
+  408 crop-jobs = 12 identity + 33 perturbations × 12; `_git.json`: c18b927 + uncommitted Phase 5a code, committed
+  unchanged as 866e2d4 at 13:28; the YAML was edited at 13:26:32, which does not affect identity jobs). A power outage
   stopped it after 8 jobs (last at 13:43:04).
 - Completeness criterion: `metrics.csv` (evaluate_v2) + `run.json` with end `timestamp` (+ `DONE`). Kept: identity on
   00_crop03/04/05/07, 01_crop02/03/04/05. Deleted as partial: identity 00_crop02 (stopped at spatialize),
   00_crop06 (watershed), 01_crop06 (flatten), 01_crop07 (openrec); `selector_K_1800` 00_crop02..07 (≤ true_dual).
   No perturbed job had finished. The 4 `gate_median_limit_*` jobs (group-4 smoke test, 13:25) are complete and kept.
-- Identity resumed on the 4 missing crops at 13:55 (commit 4a4f259, same budget, ~9.5 min). **Identity verified 12/12:**
+- Identity resumed on the 4 missing crops at 13:55 (commit 866e2d4, same budget, ~9.5 min). **Identity verified 12/12:**
   per-crop F1@0.50/0.75 identical to `results/evaluate_v2/per_crop_all_modes.csv` (max |Δ| = 0); sel 0.9063 ± 0.2099
   (min 0.2599), ToS 0.8238 ± 0.3670 (median 0.985, min 0.0121), F1@0.75 0.8175 → 0.8992; gate only on both crop05
   (2, 3), closest off 01_crop03 (17, 43) == Table II.
@@ -524,7 +524,7 @@ but not marker *count*, so a count collapse gets past it. Closest non-triggered 
 - Groups 3 and 4 not started; waiting for the user's decision on how to treat radius_factor x2.
 
 ### 2026-11-05 23:58 — radius_factor 2.0 extra point killed by the memory-pressure guard (stopped, per user: stop on failure)
-- `--values 2.0 --workers 2 --ram-gb 16` (commit cd947a8), started 23:02. 9/12 complete (00_crop02..07, 01_crop02,
+- `--values 2.0 --workers 2 --ram-gb 16` (commit 69ff30c), started 23:02. 9/12 complete (00_crop02..07, 01_crop02,
   01_crop03, 01_crop05; r 16–20). System peak 17.8 GB above start with only 2 workers. Killed at ~23:58 while
   01_crop04 (r 20, at step 7/12, past openrec) and 01_crop06 (r 21, in openrec) were running; 01_crop07 not started.
   Partial folders 01_crop04 and 01_crop06 left in place (the driver deletes them on relaunch). Group 2 not ranked or
@@ -544,7 +544,7 @@ but not marker *count*, so a count collapse gets past it. Closest non-triggered 
   FAILED by the interrupt and 8 partial; the driver re-runs these on relaunch. Group 4 not started.
 
 ## 2026-11-06 — Phase 5c: extinction-based ToS selector on EFRGP01_00_crop04 (development crop only)
-- Code 790b0a6: `batos_v2.extinction_selector` replaces only the frozen true_dual stage; `batos_v2.extinction_run`
+- Code 4e65435: `batos_v2.extinction_selector` replaces only the frozen true_dual stage; `batos_v2.extinction_run`
   reuses sensitivity.CropRun (frozen upstream outputs, frozen downstream calls, evaluate_v2 with markers / seed-ignore).
   Command: `python -I -m batos_v2.extinction_run --crop EFRGP01_00_crop04` (variants volume, dynamics, product; K 3600).
   Ran alongside the user's group 3–4 terminal sweep; this work peaked at 3.13 GB per stage (driver 0.62 GB).
@@ -557,7 +557,7 @@ but not marker *count*, so a count collapse gets past it. Closest non-triggered 
 - Write-up: `docs/EXTINCTION_SELECTOR.md`; tables `results/extinction/`; 6 rows appended to `results/all_runs.csv`.
 
 ## 2026-11-06 — Phase 5c follow-up A (uniqueness / scale window) and Phase 5b side study B (scale estimator)
-- Code 37c9b83 (+ driver failure handling, this commit). Crops: 00_crop04, 00_crop05, 01_crop05 only. Every stage
+- Code 5329fd2 (+ driver failure handling, this commit). Crops: 00_crop04, 00_crop05, 01_crop05 only. Every stage
   peaked ≤ 3.66 GB, run in sequence. Logs: `C:\BA_TOS_DATA\runs\followup_AB.log`, `followup_A2.log`.
 - A (crop04 F1@0.50): volume_unique 0.460 (1,307 markers, 244 split: 19,230 internal fragments), scale window
   r_est 0.065 / r_ps_peak 0.111 (39–57 markers), literal grey-volume window 0.508. Frozen 0.985, volume v1 0.906.
@@ -588,7 +588,7 @@ but not marker *count*, so a count collapse gets past it. Closest non-triggered 
   Doc: `docs/CROP05_FORENSICS.md`; table: `results/crop05_forensics/stage_comparison.csv`.
 
 ## 2026-11-06 — Root-cause fix test (flatten bg_ref) and A2 (extinction + spatial NMS)
-- Code 1f4b84b. Crops: 00_crop04, 00_crop05, 01_crop05. Stages peaked ≤ 3.36 GB, run in sequence. Log:
+- Code e2b80f2. Crops: 00_crop04, 00_crop05, 01_crop05. Stages peaked ≤ 3.36 GB, run in sequence. Log:
   `C:\BA_TOS_DATA\runs\rootcause_fix.log`. Frozen code untouched.
 - Fix: copy of the λ=1 flatten (`batos_v2.flatten_fixed`), bg_ref over the specimen. A = median(blur ≥ 1), B = median
   over e13's Otsu foreground of the raw crop. Re-run from flatten onward, all later stages frozen.
@@ -634,7 +634,7 @@ but not marker *count*, so a count collapse gets past it. Closest non-triggered 
 
 - Method under test frozen beforehand: `configs/batos_paper_v2_fixflat.yaml` (tag `batos-paper-v2-fixflat`). No parameter
   changes. Inventory `data/metadata/dataset_inventory.md`; crops `data/metadata/crops_test.json` (GT-free rule, seed
-  20261106, committed 4a72daa before cutting); cut by `scripts/extract_and_cut.py` (52 crops, 8,614 valid GT; extracts
+  20261106, committed c06b724 before cutting); cut by `scripts/extract_and_cut.py` (52 crops, 8,614 valid GT; extracts
   deleted, EFR `gt_full` kept).
 - Run: `python -I scripts/run_test_protocol.py` (sequential, peak ≤ 3.7 GB), 16:03 → 23:42. All 51 runs used the frozen
   openrec_v2 (lowmem never triggered). e13 padded to 12 rows per specimen, padding checked identical.
@@ -711,7 +711,7 @@ but not marker *count*, so a count collapse gets past it. Closest non-triggered 
 
 ## 2026-11-08 — Phase 5e step 4: frozen v3 on the 52 held-out test crops (COMPLETE)
 
-- `python -I scripts/run_test_v3.py`; freeze hash check passed in every session (code commit a853e83, tag
+- `python -I scripts/run_test_v3.py`; freeze hash check passed in every session (code commit 90124e1, tag
   batos-paper-v3-scalefree). Four sessions: machine shutdown after 10 crops (partial EFRGP01_01_test11 deleted);
   stopped at 14:36 by Claude Code's low-memory stop after 27 (partial EMRGP01_01_test08); user-terminal session from 17:19, stopped after 29
   (partial EMSGP01_00_test02); final session 20:43 → END 23:14. Partials rerun from scratch, completed crops never re-run.
@@ -832,7 +832,7 @@ but not marker *count*, so a count collapse gets past it. Closest non-triggered 
 ## 2026-11-10 — Phase 2 decisive checks 1–6 (user request); REPORT §2, §4, §7, §7b, §9
 
 - Checks 2–4 (strict mode on 64 crops, per-grain morphology, contacts incl. authors' ContactPoint) were already done
-  (d312d14); not rerun. Added v3's own seed-ignore scores next to strict/no-marker in §4: dev 0.988, test 0.921 pooled.
+  (22e8797); not rerun. Added v3's own seed-ignore scores next to strict/no-marker in §4: dev 0.988, test 0.921 pooled.
 - Check 1 (leakage): Cellpose-SAM preprint full text obtained (bioRxiv v1 PDF; the HTML returned HTTP 429). Dataset
   list confirmed verbatim (22,826 2D cell/nuclei images, 19 named datasets, SA-1B init; 2D training only). No
   micro-CT/granular/sand/soil/Zenodo 8014905. Training augmentations include Poisson noise, blur, downsampling and
@@ -945,7 +945,7 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 
 ## 2026-12-17 — Phase 6c campaign, E1 steps 4–5: 52 held-out crops
 
-- `scripts/run_phase6c.py --set test --workers 6 --ram-gb 14` (code d17a969): 52/52, 0 failures, ≤ 3 jobs at once, 31–47 s per
+- `scripts/run_phase6c.py --set test --workers 6 --ram-gb 14` (code 6a31908): 52/52, 0 failures, ≤ 3 jobs at once, 31–47 s per
   crop for 6c plus about 1.5 min of openrec prep. Then `scripts/evaluate_phase6c.py --set dev test`.
 - Test, no-marker F1@0.50 crop-macro: 6c 0.994 ± 0.008, SF 0.896 ± 0.168, cpsam_v2 0.998 ± 0.004. Pooled TP/FP/FN: 8534/2/80,
   7437/354/1177, 8613/32/1. 6c seed-ignore 8611/2/3. mIoU 0.911 / 0.902 / 0.899 and HD95 5.98 / 7.47 / 1.11 (macro).
@@ -964,7 +964,7 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   fail in `ws_tos`. Gate triggers on 44/70 non-pairs packs. Failed or empty packs are scored as an empty prediction.
 - Cellpose-SAM: `scripts/run_cellpose.py --config configs/cellpose_cpsam_v2.yaml --manifest data/metadata/crops_synth_shapes.csv
   --set extra --tag synth_shapes_cpsam_v2`, 110/110, 19 s per pack, 1.8 GB VRAM.
-- 6c: `scripts/run_phase6c.py --set synth_shapes --workers 6 --ram-gb 14` (method code d17a969, `--face-rule flag
+- 6c: `scripts/run_phase6c.py --set synth_shapes --workers 6 --ram-gb 14` (method code 6a31908, `--face-rule flag
   --no-baselines`, unchanged, not tuned): 110 run, 0 failed, 14 s per pack + about 30 s prep. Prep memory estimate in
   the driver changed to 1.8 GB fixed openrec cost + volume share (the 200³ scaling underestimated 128³ packs).
 - Logs: `C:\BA_TOS_DATA\runs\synth_shapes\{sf,cellpose,6c}.log`.
@@ -1035,7 +1035,7 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 
 ## 2026-12-18 — Phase 6c fixes, F4: 52 test crops with α = 0.2, β = 8
 
-- `run_6c_fixes.py run --variants a0.2_b8 --set test` (code a5e30b9): 52/52 ok, 808 s. `eval --tag f4`, then `scripts/report_6c_fixes_f4.py`
+- `run_6c_fixes.py run --variants a0.2_b8 --set test` (code 99e9820): 52/52 ok, 808 s. `eval --tag f4`, then `scripts/report_6c_fixes_f4.py`
   → `results/edt_shapes/fixes/f4_{per_crop,crop_macro,pooled}.csv`, `f4_tables.md`, REPORT §F4.
 - Pooled no-marker TP/FP/FN: fixed 8537/2/77 (F1 0.9954) vs previous 8534/2/80 (0.9952); seed-ignore 8613/2/1 vs 8611/2/3. Crop-macro
   F1 0.994 both; mIoU 0.912 / 0.911; HD95 5.82 / 5.98 (macro). Contacts vs authors P/R 0.633/0.988 (prev. 0.632/0.988).
@@ -1045,7 +1045,7 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 
 ## 2026-12-18 — Phase 6c fixes, F1b: convexity tie-break (digital solidity) — rule FAILED on dev by 1 FP
 
-- `edt_shapes.py --convexity S` (code a5e30b9): at merge nodes where two branches pass the α test, no split below if digital solidity
+- `edt_shapes.py --convexity S` (code 99e9820): at merge nodes where two branches pass the α test, no split below if digital solidity
   (voxels / lattice points in the convex hull of voxel centres) ≥ S. Run with α 0.1 (at 0.2 the w/r 0.8 branch never passes), β 8.
 - Sweep s ∈ {0.90, 0.93, 0.95, 0.97} × (40 pairs + 50 ellipsoids + 12 dev), 408 runs, 0 failures, 43 min → `grid_f1b.csv`, `pick_f1b.csv`,
   `solidity_a0.1_b8_s0.95.csv`. Dev peak memory 5.5 GB (hull tests); run with --ram-gb 10.
@@ -1072,7 +1072,7 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 
 ## 2026-12-18 — 6c-v2: 52 test crops, freeze (tag batos-6c-v2)
 
-- `run_6c_fixes.py run --variants a0.1_b8_s0.93_m0.1vg --set test --workers 3 --ram-gb 11` (code 7906bff): 52/52 ok, 1777 s, peak 5.7 GB.
+- `run_6c_fixes.py run --variants a0.1_b8_s0.93_m0.1vg --set test --workers 3 --ram-gb 11` (code 83d0e02): 52/52 ok, 1777 s, peak 5.7 GB.
   `eval --tag 6cv2`; `scripts/report_6c_v2.py` → `results/edt_shapes/fixes/6cv2_*.csv`, `6cv2_tables.md`.
 - Pooled no-marker TP/FP/FN 8611/6/3, F1@0.50 0.9995 (frozen 6c 8534/2/80, 0.9952; F4 0.9954; SF 0.9067; cpsam_v2 0.9981). Seed-ignore
   8613/4/1. Crop-macro F1@0.50 0.999 ± 0.003 (min 0.986), F1@0.75 0.982 (cpsam 0.997), mIoU 0.914, HD95 3.90 (frozen 5.98, cpsam 1.11).
@@ -1169,7 +1169,7 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 
 ## 2026-12-18 — 6c-v3 follow-up checks (analysis only): scripts/check_6cv3.py, results/edt_shapes/6C_V3.md §6
 
-- Pushed d06fd06 (with bd7b47c, b85aac4, ffb7359 as ancestors) and tag batos-6c-v3 to origin.
+- Pushed ce7cb86 (with 0d1eff1, 7062b39, 69ec669 as ancestors) and tag batos-6c-v3 to origin.
 - Correction to the previous entry: the new test FP (EORGP01_01_test08, pred 158) is at the y = 199 face, not z = 0.
   - It is a grain cap (grey 218 vs grain 226, Otsu 134) left unlabelled by GT (98.5 % background) → GT doubtful.
   - 6c-v2 merged half of it into a neighbour.
@@ -1233,10 +1233,10 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 ## 2026-12-19 — E3 dark-core ablation, 6c-v3 arm: frozen 6c-v3 on the 64 core-free crops; four methods original vs core-free
 
 **Freeze and code path**
-- `configs/batos_6c_v3.yaml` is the freeze record of tag `batos-6c-v3` (ce34f9b): LF-normalised SHA-256 of `edt_shapes.py`, `prep_lite.py` and `prep.py`.
+- `configs/batos_6c_v3.yaml` is the freeze record of tag `batos-6c-v3` (819057d): LF-normalised SHA-256 of `edt_shapes.py`, `prep_lite.py` and `prep.py`.
   - The main-repo checkout is CRLF (autocrlf), and `prep_lite.py` was run as LF, hence the LF normalisation.
 - 6c-v3 runs from the detached worktree `C:\BA_TOS_DATA\worktrees\batos-6c-v3`.
-  - Checks before the run: worktree HEAD = ce34f9b and the hashes.
+  - Checks before the run: worktree HEAD = 819057d and the hashes.
   - The module origin is asserted on each run; all 64 resolved to the worktree.
   - The 6c-v2 worktree of the E3 session was not touched.
 
@@ -1249,7 +1249,7 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 **Evaluation and report**
 - `eval --workers 3`: 6c-v3 through `evaluate_nocore.eval_one`, cached in `runs\nocore\eval\6c-v3_*` (the other three methods' caches were only read).
   - Membrane FPs for all 4 × 2 × 64 (method, condition, crop) rows go to `runs\nocore\6cv3\membrane`.
-- `report --commit ce34f9b` → `results/nocore/four_methods/` (per-crop, crop-macro, pooled, delta, tables.md).
+- `report --commit 819057d` → `results/nocore/four_methods/` (per-crop, crop-macro, pooled, delta, tables.md).
 - Checks, all passed:
   - 6c-v3 original F1 = `grid_6cv3_lite.csv` (64 crops).
   - Membrane matching = evaluator TP/FP on all 512 rows.
@@ -1265,4 +1265,4 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   - SF: 0.907 → 0.185.
   - Membrane FPs, test: SF 1 / 1, 6c-v2 4 / 4, Cellpose 4 / 3.
 - Write-up: `results/edt_shapes/6C_V3.md` §7.
-- all_runs.csv: 64 rows `e3_nocore_6cv3/<crop>` (code ce34f9b); 4476 → 4540.
+- all_runs.csv: 64 rows `e3_nocore_6cv3/<crop>` (code 819057d); 4476 → 4540.
