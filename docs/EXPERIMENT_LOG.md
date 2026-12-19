@@ -1198,3 +1198,34 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   Equivalence: EFRGP01_00_crop04 core-free rerun through the worktree → labels_all / labels / cores / mask bit-identical.
 - Memory guard added to the driver: a stage starts only if system available RAM ≥ its expected peak + 2 GB (concurrency drops instead
   of the run stopping). Restarted 20:41, 3 workers / 11 GB.
+
+## 2026-12-19 — E3 dark-core ablation: results (results/nocore/REPORT.md)
+
+- Runs:
+  - SF + 6c-v2 on the 64 core-free crops finished 00:14: 64 ok, 0 failed. The memory guard never had to wait.
+  - Cellpose-SAM done earlier.
+- `scripts/evaluate_nocore.py --workers 3`: original-crop F1 reproduces the stored values for 3 methods × 64 crops.
+  `fp_typing_matches` holds on all 384 rows.
+- Pooled F1@0.50, original → core-free:
+  - 6c-v2: dev 1.0000 → 1.0000, test 0.9995 → 0.9995 (TP / FP / FN identical).
+  - Cellpose-SAM: dev 0.9977 → 0.9996, test 0.9981 → 0.9982.
+  - BA-TOS-SF: dev 0.9780 → 0.2840, test 0.9067 → 0.1849.
+- Contacts vs GT 6-adjacency P / R (test):
+  - 6c-v2: 0.951 / 0.989 → 0.953 / 0.982;
+  - Cellpose: 0.962 / 0.998 unchanged;
+  - SF: 0.930 / 0.801 → 0.926 / 0.063.
+- Crops dropping > 0.02 F1: 6c-v2 0, Cellpose 0, SF 64 / 64.
+  - SF error type: merges, 95.5 % of the core-free FN (FN 1274 → 9946).
+  - Missed: dev +88, test −75. Split: +5 / +62 (62 of them from EFSGP01_01_test06, where EDT-Otsu places 487 markers
+    for 197 grains).
+- SF mechanism (`scripts/nocore_sf_routes.py` → `sf_routes.csv`):
+  - ToS MIN markers = dark cores; markers per grain go from 1.44 to 0.14.
+  - Gate fires on 34 / 64 (0 / 64 original), but EDT-Otsu is matched-count (target = ToS count), so it inherits the
+    collapse: F1 0.983 → 0.330.
+  - Gate does not fire on 30 crops (median / Q75 region size 17 / 105): F1 0.832 → 0.011.
+  - Spearman(markers per grain, F1) = 0.96. No fix, per the brief.
+- 6c-v2 secondary effect: mIoU test 0.914 → 0.907, dev 0.917 → 0.902, with identical TP.
+  - Concentrated in 7 crops whose Otsu mask shrinks (worst EFSGP01_01_test06: mask 0.460 → 0.363, mIoU 0.900 → 0.752).
+  - The p1–p99 normalisation of the openrec image moves when the core voxels are removed.
+  - Spearman(ΔmIoU, Δmask) = 0.67.
+- all_runs.csv: 192 rows `e3_nocore_{sf,6c-v2,cellpose}/<crop>` (`scripts/upsert_nocore_runs.py`).

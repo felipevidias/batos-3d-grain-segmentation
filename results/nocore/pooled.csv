@@ -1,0 +1,13 @@
+set,method,crops,TP / FP / FN,F1@0.50,contacts vs authors P / R,contacts vs GT 6-adj. P / R,FN missed / merge / split,split grains,merged grains
+dev,6c-v2 (batos-6c-v2),original,2808 / 0 / 0,1.0000,0.619 / 1.000,0.987 / 0.986,0 / 0 / 0,0,0
+dev,6c-v2 (batos-6c-v2),core-free,2808 / 0 / 0,1.0000,0.627 / 1.000,0.989 / 0.975,0 / 0 / 0,0,0
+dev,BA-TOS-SF (v3),original,2711 / 25 / 97,0.9780,0.606 / 0.951,0.967 / 0.938,63 / 32 / 2,2,34
+dev,BA-TOS-SF (v3),core-free,526 / 370 / 2282,0.2840,0.376 / 0.056,0.910 / 0.083,151 / 2124 / 7,12,2130
+dev,Cellpose-SAM (cpsam_v2),original,2808 / 13 / 0,0.9977,0.595 / 1.000,0.962 / 0.999,0 / 0 / 0,0,0
+dev,Cellpose-SAM (cpsam_v2),core-free,2808 / 2 / 0,0.9996,0.597 / 1.000,0.964 / 0.999,0 / 0 / 0,0,0
+test,6c-v2 (batos-6c-v2),original,8611 / 6 / 3,0.9995,0.642 / 0.999,0.951 / 0.989,2 / 0 / 1,1,0
+test,6c-v2 (batos-6c-v2),core-free,8611 / 6 / 3,0.9995,0.649 / 0.999,0.953 / 0.982,2 / 0 / 1,1,0
+test,BA-TOS-SF (v3),original,7437 / 354 / 1177,0.9067,0.607 / 0.782,0.930 / 0.801,300 / 877 / 0,1,916
+test,BA-TOS-SF (v3),core-free,950 / 713 / 7664,0.1849,0.385 / 0.039,0.926 / 0.063,225 / 7377 / 62,80,7401
+test,Cellpose-SAM (cpsam_v2),original,8613 / 32 / 1,0.9981,0.644 / 1.000,0.962 / 0.998,0 / 0 / 1,1,0
+test,Cellpose-SAM (cpsam_v2),core-free,8613 / 30 / 1,0.9982,0.644 / 1.000,0.962 / 0.998,0 / 0 / 1,1,0
