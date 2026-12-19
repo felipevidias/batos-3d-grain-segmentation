@@ -1182,3 +1182,19 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
     (130 → 400–404).
   - 26-adjacency: 0.987 / 0.985.
   - 6c-v2 strict: 0.951 / 0.989.
+
+## 2026-12-18 — E3 step 2 (runs in progress): drivers committed, restart notes
+
+- scripts/run_nocore.py: frozen SF + 6c-v2 on the 64 core-free crops (resume-safe). scripts/evaluate_nocore.py: 3 methods (6c-v2, SF,
+  Cellpose-SAM) × original / core-free, evaluate_v2 no-marker 0.50, contacts, split/merge, FN/FP typing; asserts the original-crop
+  F1 reproduces the stored values (checked on EFRGP01_00_crop04 and EMRGP01_00_test01, all 3 methods). Not yet run in full.
+- Cellpose-SAM on the core-free crops: done, 64/64 (runs\cellpose\nocore_cpsam_v2).
+- 19:31 the driver was killed by a system memory reap (another process held 11.5 GB). 29/64 crops complete (SF + 6c-v2); the two
+  interrupted SF folders (EFSGP01_01_test06, test07) moved to runs\nocore\_aborted_1931 and redone.
+- Restart refused by the 6c-v2 freeze check: the working copy of src/batos_v4/edt_shapes.py had gained opt-in --mask/--face-fg
+  flags (6c-v3 work, 18:55). From the restart on, 6c-v2 runs from a detached worktree of tag batos-6c-v2
+  (C:\BA_TOS_DATA\worktrees\batos-6c-v2; edt_shapes.py SHA-256 = frozen 4d841ff5…; the launcher asserts the module is imported
+  from there). prep.py still runs from the main repo (frozen SHA-256 e6704380… holds; the worktree copy differs only in CRLF).
+  Equivalence: EFRGP01_00_crop04 core-free rerun through the worktree → labels_all / labels / cores / mask bit-identical.
+- Memory guard added to the driver: a stage starts only if system available RAM ≥ its expected peak + 2 GB (concurrency drops instead
+  of the run stopping). Restarted 20:41, 3 workers / 11 GB.
