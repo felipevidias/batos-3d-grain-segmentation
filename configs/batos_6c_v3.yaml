@@ -1,0 +1,30 @@
+# batos-6c-v3 — FROZEN 6c-v2 selector on the prep-lite mask (results/edt_shapes/6C_V3.md). Tag batos-6c-v3 = ce34f9b, decided
+# 2026-12-18 on the pass rule TP/FP/FN not worse than 6c-v2 on dev (12) and test (52). Nothing below may change.
+preset: batos-6c-v3
+git_tag: batos-6c-v3
+git_commit: ce34f9b7a2ba89d48b088e1ecf2e089270d1bfbe
+frozen_on: '2026-12-18'
+status: frozen
+code:
+  modules: [batos_v4.prep_lite, batos_v4.edt_shapes]
+  # SHA-256 of the file content with CRLF normalised to LF (= the git blob at the tag; core.autocrlf=true checks files out
+  # with either ending, the 6c-v2 hashes in batos_6c_v2.yaml are of the CRLF checkout)
+  sha256_lf:
+    src/batos_v4/edt_shapes.py: f1423686bd236254a7fb7f969abb2c88909f9e480be6eab767f82b2017b38dc7
+    src/batos_v4/prep_lite.py: 57c475e738a98432a35822f69970f6eae134d64e43206e5ef12192ad246f7924
+    src/batos_v4/prep.py: e6704380bd45c7c0d79f4dbb682c26dc291c74ad2ab4b0331cbaadedd4f6ba04
+  frozen_worktree: C:\BA_TOS_DATA\worktrees\batos-6c-v3   # detached checkout of the tag; runs import src from here only
+  driver: scripts/run_6c_lite.py run (12 dev + 52 test); scripts/run_nocore_6cv3.py run (E3 core-free crops)
+  cli_prep_lite: '--gray <gray> --prep-json <prep.json of batos_v4.prep, r_granulo> --out <masks dir>'
+  cli_edt_shapes: >-
+    --selector height --alpha 0.1 --beta 8 --convexity 0.93 --min-instance 0.1vg --face-rule flag --no-baselines
+    --mask <mask_lite.tif> --face-fg <face_fg.tif>
+unchanged_from_6c_v2: r_granulo (batos_v4.prep from the v3 scale.json), EDT max-tree, selector, flooding, face flag
+mask: >-
+  specimen hull of the raw-grey Otsu foreground, core = hull eroded by r_g; Otsu on raw grey (p1-p99 of the core), fill holes;
+  in the band hull \ core only the opening of the filled foreground by a ball r_g/2 (membrane removed). No openrec, no
+  background subtraction, no closing (src/batos_v4/prep_lite.py docstring)
+output: labels_all.tif (face-cut instances flagged in shapes.csv, not removed)
+evaluation:
+  primary: evaluate_v2 no_markers_fraction050 (IoU 0.25 / 0.50 / 0.75)
+  secondary: HD95, signed surface distance, volume ratio, contacts vs GT 6-adjacency, face merges, membrane FPs

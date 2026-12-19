@@ -1229,3 +1229,40 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   - The p1–p99 normalisation of the openrec image moves when the core voxels are removed.
   - Spearman(ΔmIoU, Δmask) = 0.67.
 - all_runs.csv: 192 rows `e3_nocore_{sf,6c-v2,cellpose}/<crop>` (`scripts/upsert_nocore_runs.py`).
+
+## 2026-12-19 — E3 dark-core ablation, 6c-v3 arm: frozen 6c-v3 on the 64 core-free crops; four methods original vs core-free
+
+**Freeze and code path**
+- `configs/batos_6c_v3.yaml` is the freeze record of tag `batos-6c-v3` (ce34f9b): LF-normalised SHA-256 of `edt_shapes.py`, `prep_lite.py` and `prep.py`.
+  - The main-repo checkout is CRLF (autocrlf), and `prep_lite.py` was run as LF, hence the LF normalisation.
+- 6c-v3 runs from the detached worktree `C:\BA_TOS_DATA\worktrees\batos-6c-v3`.
+  - Checks before the run: worktree HEAD = ce34f9b and the hashes.
+  - The module origin is asserted on each run; all 64 resolved to the worktree.
+  - The 6c-v2 worktree of the E3 session was not touched.
+
+**Run**
+- Command: `scripts/run_nocore_6cv3.py run`.
+  - Started at 2 workers / 6 GB after the E3 driver logged "finished:", while the E3 evaluation was running.
+  - After 6 crops (once the E3 evaluation finished) I stopped my own run and restarted at 3 workers / 11 GB, resuming.
+  - Result: 58 ok + 6 kept, 3105 s; peak 5.9 GB per crop. GT is never read.
+
+**Evaluation and report**
+- `eval --workers 3`: 6c-v3 through `evaluate_nocore.eval_one`, cached in `runs\nocore\eval\6c-v3_*` (the other three methods' caches were only read).
+  - Membrane FPs for all 4 × 2 × 64 (method, condition, crop) rows go to `runs\nocore\6cv3\membrane`.
+- `report --commit ce34f9b` → `results/nocore/four_methods/` (per-crop, crop-macro, pooled, delta, tables.md).
+- Checks, all passed:
+  - 6c-v3 original F1 = `grid_6cv3_lite.csv` (64 crops).
+  - Membrane matching = evaluator TP/FP on all 512 rows.
+  - Original membrane FPs reproduce 6C_V3.md §2: test 0 / 4 / 4, dev 0.
+
+**Results (test pooled, TP / FP / FN, original → core-free)**
+- 6c-v3: 8613 / 4 / 1 → identical. ΔF1 = 0 on all 64 crops; labels bit-identical on 28 of 64.
+  - The other 36 move because the raw-grey Otsu shifts by 1 u8 grey level (fill changes the histogram); mask changes are 1–14 k boundary voxels.
+- 6c-v3 mIoU: 0.948 → 0.948; contacts P / R 0.995 / 0.975 unchanged; membrane FPs 0 → 0.
+- Comparison:
+  - 6c-v2: 8611 / 6 / 3 unchanged; mIoU 0.914 → 0.907.
+  - Cellpose-SAM: 8613 / 32 / 1 → 8613 / 30 / 1.
+  - SF: 0.907 → 0.185.
+  - Membrane FPs, test: SF 1 / 1, 6c-v2 4 / 4, Cellpose 4 / 3.
+- Write-up: `results/edt_shapes/6C_V3.md` §7.
+- all_runs.csv: 64 rows `e3_nocore_6cv3/<crop>` (code ce34f9b); 4476 → 4540.
