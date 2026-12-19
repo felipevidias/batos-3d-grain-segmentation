@@ -4,7 +4,7 @@
   the first affected stage (openrec or flatten) downstream; evaluation `evaluate_v2` with markers (rule dominant,
   seed-ignore, no size filter == Table II protocol). Deltas are against the frozen Table II values (identity verified
   12/12 in group 1).
-- Runs: main sweep 2026-11-05 19:34–22:28 (16 GB / 8 workers, commit efc2a3c); radius_factor 2.0 added in cd947a8 and run
+- Runs: main sweep 2026-11-05 19:34–22:28 (16 GB / 8 workers, commit 239fe87); radius_factor 2.0 added in 69ff30c and run
   with `--values 2.0` (2 workers, 9/12 before a Claude Code memory-pressure kill; the remaining 3 with 1 worker in a
   separate terminal, 2026-11-06 00:30–00:53). 6 parameters, 12 perturbations, 144 crop-jobs: **133 complete, 10
   infeasible, 1 not run** (all in radius_factor 3.0, below).

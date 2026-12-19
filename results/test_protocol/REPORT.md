@@ -6,7 +6,7 @@ changed for or after this test.** GT was used only for evaluation and for the di
 
 ## 1. Protocol (as pre-registered)
 
-* Crops: `data/metadata/crops_test.json` (committed in 4a72daa **before** cutting; GT-free rule, seed 20261106). 52 crops of
+* Crops: `data/metadata/crops_test.json` (committed in c06b724 **before** cutting; GT-free rule, seed 20261106). 52 crops of
   200³, zyx: EFR 12 (6 per scan, no overlap with the 12 dev crops), EFS/EMR/EMS/EOR/EOS 8 each (4 per scan); every
   specimen and scan has ≥ 1 boundary crop (specimen fraction 0.40–0.80 from the greyscale cylinder fit). Manifest with
   SHA-256: `data/metadata/crops_manifest_test.csv` (8,614 valid GT grains).

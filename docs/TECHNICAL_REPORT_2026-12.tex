@@ -1,0 +1,778 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1.9cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array,graphicx,caption,subcaption,enumitem,xcolor,float}
+\usepackage[hyphens]{url}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue]{hyperref}
+\graphicspath{{../paper/figs/report/}{../paper/figs/journal/}}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist{itemsep=1pt,topsep=2pt,leftmargin=1.4em}
+\setlength{\parskip}{3pt}\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.12}
+\newcommand{\rg}{r_g}
+\newcommand{\Vg}{V_g}
+\newcommand{\DT}{distance-tree method}
+
+\title{\textbf{Shape-based grain selection on the distance max-tree:\\ 3D grain instance segmentation in micro-CT}\\[4pt]
+\large Technical report, December 2026}
+\author{Felipe Vilhena Dias$^{1}$, Silvio Jamil F. Guimarães$^{1}$, Yukiko Kenmochi$^{2}$, Nicolas Passat$^{3}$,\\
+Zenilton K. G. Patrocínio Jr.$^{1}$\\[6pt]
+\small $^{1}$IMScience, Pontifícia Universidade Católica de Minas Gerais (PUC Minas), Belo Horizonte, MG, Brazil\\
+\small $^{2}$GREYC, UMR CNRS 6072, Université de Caen Normandie, Caen, France\\
+\small $^{3}$CReSTIC, Université de Reims Champagne-Ardenne, Reims, France}
+\date{19 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent This report describes a training-free method for 3D grain instance segmentation in micro-CT of granular specimens, and
+how it was evaluated. It builds the max-tree of the Euclidean distance transform (EDT) of a foreground mask and selects one node
+per grain with rules on shape attributes. Every rule is expressed in units of one grain radius $\rg$, which is estimated from the
+image without ground truth. Throughout, it is called the \emph{\DT}. It replaces the marker selection of BA-TOS
+(SIBGRAPI 2026)~\cite{batos}, which uses dark minima of the intensity Tree of Shapes. The dataset is the 4D granular-deformation
+record of Pinzón et al.~\cite{pinzon2023,pinzon2025}. On 52 held-out crops (six specimens, 8,614 valid reference grains), the
+\DT{} reaches a pooled F1 of 0.9997 at IoU 0.50 (TP/FP/FN 8613/4/1). It gives a mean matched IoU of 0.951, and 91.8\,\% of its
+grains are within $\pm$5\,\% of the reference volume. Under the same protocol BA-TOS scores 0.907, 0.908 and 50.0\,\%, and
+Cellpose-SAM~\cite{cpsam} scores 0.998, 0.898 and 1.3\,\%. When the dark cores inside the grains are filled, BA-TOS drops to 0.185;
+the \DT{} and Cellpose-SAM do not change. On 110 synthetic packs with known labels, the \DT{} scores 1.000 everywhere except pairs
+of spheres joined by a neck of 0.8 times their radius (0.994). Section~8 lists the open problems: merges at crop faces, small
+contacts lost through blurred rims, and a reference that is probably itself derived from an EDT watershed.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Problem and starting point}
+%=====================================================================
+
+The goal is a set of per-particle measurements from granular micro-CT: grain volume and shape, the contact network, and the
+motion of each grain between scans~\cite{pinzon2025,wiebicke2017}. Segmentation is the measuring instrument, so its errors
+count in those units (Fig.~\ref{fig:errors-schematic}):
+\begin{itemize}
+\item a \emph{merge} doubles a volume and deletes a contact;
+\item a \emph{split} invents a grain and a contact;
+\item a boundary shifted by one voxel biases every volume by about 10\,\% at this resolution, even when detection is perfect.
+\end{itemize}
+The report therefore gives detection, per-grain boundary and volume error, and contacts as separate numbers.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.82\linewidth]{cm2_measurement_errors.png}
+\caption{How segmentation errors propagate to grain measurements. Dashed: true grain; filled: segmented object; cross: lost
+contact. (a)~A merge doubles the volume, moves the centroid and deletes a contact. (b)~A split adds a spurious grain and a
+spurious contact. (c)~A one-voxel outward boundary shift leaves detection F1 at 1 and inflates every volume by about 10\,\% at a
+grain radius of 10 voxels; panel (c) quotes the +9.8\,\% measured for Cellpose-SAM on the 52 held-out crops.}
+\label{fig:errors-schematic}
+\end{figure}
+
+\paragraph{BA-TOS.} BA-TOS~\cite{batos} was presented at SIBGRAPI 2026. It flattens the greyscale image by opening-by-reconstruction
+and Gaussian background subtraction. It then builds the intensity Tree of Shapes~\cite{ballester2003} with Higra~\cite{higra}
+and keeps dark MIN-like candidate shapes (up to 3,600, score threshold 0.35, non-maximum suppression radius 6). Candidates
+connected to a crop face are rejected, and the remaining shapes are refined into internal markers. A support-collapse gate
+switches to EDT-Otsu markers when the markers are degenerate (median support $\le 3$ and upper quartile $\le 4$ voxels).
+Finally, a marker-controlled distance watershed runs inside an Otsu mask. A later scale-free revision expresses its 93 constants
+in a GT-free grain radius:
+\begin{itemize}
+\item 43 constants are scaled by the radius;
+\item 34 are dimensionless;
+\item 7 are relative to the image histogram;
+\item 3 guards were removed and 6 are rules.
+\end{itemize}
+This revision is the BA-TOS evaluated in this report.
+
+\paragraph{The dataset.} Pinzón et al.~\cite{pinzon2023} record six specimens of the same granular material. Their names combine
+three grain shapes (EF, EM, EO) with two densities (R, S). Each specimen was scanned at several loading steps
+(EFRGP01\_00, \_01, \dots) as $1600\times1400\times1400$ uint16 volumes at about 100\,µm per voxel. For every scan the record
+provides:
+\begin{itemize}
+\item \texttt{Greyscale}: the reconstructed volume;
+\item \texttt{Label}: a full-volume grain labelling, used here as the reference (GT);
+\item \texttt{Particles}: centres of mass and orientations;
+\item \texttt{Contacts}: contact points between labelled grains, with the pair of labels;
+\item \texttt{Tracking}: grain identities across loading steps.
+\end{itemize}
+Many grains contain a dark core (an internal void at about the pore grey level) (Fig.~\ref{fig:dataset}). BA-TOS uses these
+cores as markers. The dataset documentation that we have read does not say how the cores arise or how the \texttt{Label}
+volumes were produced.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f01a_families.png}
+\caption{One greyscale slice ($z=100$ of an interior $200^3$ test crop) per specimen, all six shown with the same grey window
+13,000--54,000. Insets: $2\times$ zoom. Most grains show a dark core near the pore grey level. The EM and EO grains are about 1.4
+times larger than the EF grains (GT median inscribed radius 14.5--15.4 versus 10.6 voxels).}
+\label{fig:dataset}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f01b_scan_label.png}
+\caption{Left: cross-section $z=350$ of scan EFRGP01\_00, cropped to the specimen, with the test (blue) and development (orange)
+crops that cut this slice; the specimen is bounded by a thin bright confining membrane. Middle and right: the test crop
+EFRGP01\_00\_test02, which intersects the membrane, without and with the authors' \texttt{Label} volume as a random-colour
+overlay.}
+\label{fig:dataset-label}
+\end{figure}
+
+%=====================================================================
+\section{Evaluation protocol}
+%=====================================================================
+
+\paragraph{Data sets.}
+\begin{itemize}
+\item \textbf{Development (dev):} the 12 $200^3$ crops of the SIBGRAPI paper (EFRGP01\_00 and \_01, six fixed origins each; 2,808
+valid GT grains). All design decisions were made on these crops and on the synthetic packs.
+\item \textbf{Held-out test:} 52 new $200^3$ crops (8,614 valid GT grains): 12 from EFR and 8 from each of EFS, EMR, EMS, EOR and
+EOS, half interior and half intersecting the membrane. The selection rule and its seed (20261106) were committed before
+any crop was cut, and the rule reads no label. Origins lie on a 25-voxel lattice; interior crops have specimen fraction
+$f\ge 0.99$ and boundary crops $0.40\le f\le 0.80$; strata are z-tier $\times$ angular half $\times$ class, with one crop per
+stratum. Each crop is stored with its SHA-256 checksum.
+\item \textbf{Synthetic:} 110 packs of $128^3$ voxels with exact labels and contacts (Section~\ref{sec:synth}). Conditions:
+spheres; prolate ellipsoids with aspect ratio 1.0--2.5; a bimodal mixture with radii 7 and 14; and isolated sphere pairs
+whose neck radius is 0.2--0.8 times the sphere radius. Each geometry is rendered with and without dark cores.
+\end{itemize}
+
+\paragraph{Metrics.} One evaluator scores every method:
+\begin{itemize}
+\item \textbf{Valid grains.} A GT grain is valid if it has at least 1,000 voxels and touches no crop face. The voxels of
+excluded grains are removed from the IoU domain.
+\item \textbf{Seed-ignore rule.} A prediction is ignored when at least 50\,\% of it lies in excluded grains. A prediction in
+the background stays a false positive. Methods without markers (the \DT{} and Cellpose-SAM) use this rule directly; BA-TOS
+is scored with the same rule so that all three are comparable.
+\item \textbf{Detection.} Maximum-cardinality matching at IoU 0.25, 0.50 and 0.75. We report F1, the TP/FP/FN counts and the
+mean IoU of matched grains (mIoU).
+\item \textbf{Per matched grain:} HD95, the signed surface distance (positive means the prediction extends past the GT
+surface), and the volume ratio.
+\item \textbf{Contacts.} A predicted contact is a pair of 6-adjacent instances. The reference is the set of 6-adjacent pairs
+of valid GT grains, mapped through the IoU-0.50 matching.
+\item \textbf{Face merges.} An instance that covers at least 50\,\% of the in-crop volume of two or more GT grains counts as a
+face merge. The second grain may be valid, face-cut or small. This metric is reported because the IoU domain hides a merge
+with an excluded neighbour.
+\end{itemize}
+Unless a table says \emph{crop-macro} (mean over crops), all numbers are pooled over grains or crops.
+
+\paragraph{Freeze discipline.} Each evaluated method version is a git tag. Its configuration file records the commit and the
+SHA-256 of every source file; the run driver refuses to start if a checksum differs. Frozen runs execute from a separate
+worktree checked out at the tag. Every run appends one row to \texttt{results/all\_runs.csv}: command, time, commit, environment,
+parameters, inputs, outputs and metrics. The test crops were run once per frozen version, after the
+freeze. All runs, configurations and frozen versions are in the repository
+(\href{https://github.com/felipevidias/batos-3d-grain-segmentation}{github.com/felipevidias/batos-3d-grain-segmentation}, branch \texttt{journal-extension}); the final method is tag
+\texttt{batos-6c-v3}.
+
+%=====================================================================
+\section{Diagnosis of BA-TOS}
+%=====================================================================
+
+On the 52 test crops BA-TOS reaches a pooled F1@0.50 of 0.907: TP/FP/FN 7437/354/1177, compared with 2808 valid dev grains for
+which it was designed. Four causes were isolated, in this order.
+
+\paragraph{1. Background offset on boundary crops.} The flattening subtracts a background reference. It takes this reference as
+the median of the blurred image over nonzero voxels. On EFRGP01\_00\_crop05, half of the crop is air outside the membrane, so the
+median falls on the air: \texttt{bg\_ref} = 0.9 instead of 176.7. The whole image becomes dark (Fig.~\ref{fig:crop05}), the
+markers degenerate and the support-collapse gate fires. Taking the reference from the specimen only raises this crop to
+F1@0.50 0.992 (scan 00) and 0.913 (scan 01).
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.7\linewidth]{fig3_crop05_flatten_offset.png}
+\caption{Dev crop EFRGP01\_00\_crop05, flattened selector image ($z=100$) with the background reference taken over all nonzero
+voxels (left, 0.9) and over the specimen only (right, 176.7). Bottom: histograms inside GT grains (green) and outside (grey),
+with the grain histogram of the interior crop04 (black line) for reference. With the air-dominated reference, the grain median
+drops from 164 to 43 and grains and pores overlap.}
+\label{fig:crop05}
+\end{figure}
+
+\paragraph{2. Scale estimate.} BA-TOS estimates the grain radius as the median of the 1,500 highest EDT maxima. On EF crops
+this is close to the GT median inscribed radius. On EM and EO crops, whose grains are larger, it returns 0.46--0.54 of the GT
+radius (Fig.~\ref{fig:diag}a), so every radius-scaled constant is too small. The scale used by the \DT{}, $\rg$, is the argmax of
+the pattern spectrum of the foreground (granulometry by openings with balls). It is within 0.94--0.98 of the GT radius on all 52
+test crops (Pearson 0.998). GT is used only for this comparison.
+
+\paragraph{3. The intensity Tree of Shapes as an instance structure.} BA-TOS reads the Tree of Shapes for markers only. A natural
+extension is to take grains directly as Tree-of-Shapes nodes. We tested this on the dev crops with three input images: the
+flattened selector image, the opening-by-reconstruction image and the raw greyscale. Only 279 of the 2,808 dev grains (10\,\%)
+exist as a node with IoU $\ge 0.5$, and the best non-overlapping selection reaches F1@0.50 of about 0.10
+(Fig.~\ref{fig:diag}b,c). The reason is in the data. In 87\,\% of the GT contacts (0.70--0.97 per crop) the two grains have no grey-level neck: at the lowest common ancestor of their deepest voxels in the tree, the
+children do not each hold at least half of their grain. No node of the tree separates the two grains. Brightness does not encode the
+contacts; shape does.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f15_diagnosis.png}
+\caption{(a)~Grain radius on the 52 test crops: BA-TOS's estimate (median of the highest EDT maxima, green) and the
+pattern-spectrum argmax $\rg$ used by the \DT{} (blue), against the GT median inscribed radius; grey band $\pm 10$\,\%. The
+EM and EO crops (GT radius 14.5--15.4) are underestimated by about half. (b)~Dev crop EFRGP01\_00\_crop04, $z=100$: the
+opening-by-reconstruction image with GT boundaries (magenta). (c)~The best non-overlapping selection of intensity Tree-of-Shapes
+nodes of the same image (one colour per node). Most grains are missing or covered only partly: touching grains share every
+grey level above the pore level, so no level isolates them.}
+\label{fig:diag}
+\end{figure}
+
+\paragraph{4. Dependence on the dark cores.} BA-TOS's markers are the dark minima, which are the cores inside the grains. To test
+this, the cores were filled on all 64 crops (dev and test), without reading GT. A core is a dark component strictly enclosed by grain
+voxels and smaller than $0.1\,\Vg$. It is filled, together with a 2-voxel partial-volume rim, with the median grey of the grain
+shell around it. On the 52 test crops, BA-TOS falls from F1@0.50 0.907 to 0.185 on core-free crops, and
+its Tree-of-Shapes markers per valid GT grain fall from 1.44 to 0.14. Merges account for 95.5\,\% of its false negatives. The
+support-collapse gate fires on 34 of the 64 core-free crops, but its EDT-Otsu fallback is matched to the marker count and
+inherits the collapse. The \DT{} (0.9997 $\to$ 0.9997) and Cellpose-SAM (0.998 $\to$ 0.998) do not change
+(Fig.~\ref{fig:darkcore}).
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f10_darkcore.png}
+\caption{Dark-core ablation on test crop EFRGP01\_00\_test01, $z=100$. Top row: original greyscale and the three segmentations
+(random colours, GT boundaries in magenta). Bottom row: the same slice after the dark cores are filled, with the segmentations of
+the filled volume. F1@0.50 of the crop in the panel titles: BA-TOS 0.972 $\to$ 0.057, \DT{} 1.000 $\to$ 1.000, Cellpose-SAM
+0.998 $\to$ 0.998. Without its dark-minimum markers, BA-TOS merges neighbouring grains.}
+\label{fig:darkcore}
+\end{figure}
+
+%=====================================================================
+\section{Method}
+%=====================================================================
+
+The \DT{} replaces the intensity structure with a shape structure. The intensity Tree of Shapes of BA-TOS is no longer used;
+the hierarchy is the max-tree of the EDT of a foreground mask. Fig.~\ref{fig:toy} shows the idea on a 2D toy and
+Fig.~\ref{fig:pipeline} the steps on a real crop.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f02_toy_tree.png}
+\caption{The distance tree on a 2D toy: discs A (radius 20) and B (radius 17) touch, disc C (radius 15) is separate. Left: the
+mask. Middle: the EDT as a height map. Right: its max-tree, with the node level $d$ (EDT value). Leaves A, B and C sit at the
+disc radii (20, 17, 15). A and B merge at $d=7$, the radius of the neck between them, and the root ($d=0$) joins C. The branch
+height of B, the drop from its top to the merge node, is $17-7=10$. Selecting a node means selecting a grain. The merge level
+is the radius of the contact, and the branch height measures how distinct a grain is from its neighbour.}
+\label{fig:toy}
+\end{figure}
+
+\paragraph{Grain scale $\rg$.} The foreground is opened with balls of radius 2--40 voxels, and $\rg$ is the radius at which the
+pattern spectrum (the volume removed per radius) peaks. $\rg$ reads no label: it is 10 on EF crops, 14 on EM and 15 on EO
+(GT median inscribed radius 10.6, 14.5--14.7 and 15.2--15.4). The grain volume unit is $\Vg = \tfrac43\pi\rg^3$.
+
+\paragraph{1. Specimen mask.}
+\begin{enumerate}
+\item Rescale the raw greyscale to 8 bit between its 1st and 99th percentiles and threshold with Otsu.
+\item Take the convex hull $H$ of the foreground; the specimen core $C$ is $H$ eroded by a ball of radius $\rg$.
+\item Recompute the Otsu threshold on the raw grey values inside $C$, apply it, and fill holes. This closes the dark cores.
+\item In the outer band $H\setminus C$ only, open the foreground with a ball of radius $\rg/2$. This removes the confining
+membrane, a sheet much thinner than a grain, and leaves grains intact.
+\end{enumerate}
+No opening-by-reconstruction, background subtraction or closing is applied: the mask boundary is the raw Otsu level.
+
+\paragraph{2. EDT and max-tree.} The Euclidean distance transform of the mask is built, and its max-tree is computed with Higra
+on the 6-adjacency graph. Each node is a connected component of $\{\mathrm{EDT}\ge d\}$.
+
+\paragraph{3. Node attributes.}
+\begin{itemize}
+\item $V$: volume.
+\item $S$: contour area, counted as boundary voxel faces.
+\item $r_{\max}$: inscribed radius, the highest EDT value in the node.
+\item Compactness $36\pi V^2/S^3$, equal to 1 for a ball.
+\item Grainness $g=\exp(-|\log(r_{\max}/\rg)|)\cdot\mathrm{compactness}$: high for a compact node of the grain scale.
+\item Branch height $h$: the drop in $d$ from the node's top to the merge node where its branch joins a larger one.
+\item Extinction of $g$: how long a regional maximum of $g$ survives as nodes are merged upward.
+\item Digital solidity of a merge node: its voxels divided by the voxels of its digital convex hull.
+\end{itemize}
+
+\paragraph{4. Selector (four parameters).}
+\begin{enumerate}
+\item \textbf{Candidates:} nodes whose branch height satisfies $h\ge\alpha\,\rg$ ($\alpha=0.1$) and whose volume satisfies
+$V\le\beta\,\Vg$ ($\beta=8$). The height floor removes bumps of the EDT inside one grain. The cap removes nodes that are
+clusters of grains.
+\item \textbf{Convexity tie-break:} at a merge node of at most $8\Vg$ where two or more children are candidates, no split happens
+if the node's digital solidity is $\ge s$ ($s=0.93$). A convex node is one grain, whatever its waist.
+\item \textbf{Selection:} take the regional maxima of $g$ among the candidates, ranked by extinction. Resolve nesting so that each
+branch keeps one node; the selected nodes are the grain cores.
+\item \textbf{Instance floor:} after the watershed, drop instances smaller than $V_{\min}=0.1\,\Vg$.
+\end{enumerate}
+
+\paragraph{5. Watershed and contacts.} The cores flood $-\mathrm{EDT}$ inside the mask (marker-controlled watershed). Two instances
+are in contact if they are 6-adjacent. The merge node of their two cores (their lowest common ancestor in the tree) gives the
+neck radius of the contact. Instances touching a crop face are kept and flagged, not removed.
+
+The method has six parameters, all dimensionless or in units of $\rg$: $\alpha$, $\beta$, $s$, $V_{\min}$, the mask erosion ($\rg$)
+and the membrane opening ($\rg/2$) (Appendix~\ref{app:params}). Fig.~\ref{fig:selector} shows where the four selector
+thresholds act on a real crop.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f03_pipeline.png}
+\caption{The \DT{} step by step on dev crop EFRGP01\_00\_crop04, $z=100$ ($\rg=10$). (1)~Raw greyscale. (2)~Specimen mask: raw
+Otsu with holes filled, so the dark cores are inside the mask. (3)~EDT of the mask. (4)~Max-tree nodes at this slice: each
+voxel coloured by the grainness $g$ of the node it belongs to at its own EDT level. (5)~Selected nodes (grain cores). (6)~Watershed
+labels. (7)~Contact graph: in-slice centroids joined for each contact of the 3D contact list whose two instances are also adjacent
+in this slice. 72 instances and 59 such contacts are on this slice.}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f04_selector.png}
+\caption{Selector attributes on dev crop EFRGP01\_00\_crop04 (53,635 max-tree nodes). (a)~Branch height against volume, in
+units of $\rg$ and $\Vg$; candidates (blue) lie right of the dotted $\alpha$ line and below the dashed $\beta$ line (37,424 of
+53,635); rings are the selected cores. (b)~Regional
+maxima of $g$ (9,214): inscribed radius against extinction, coloured by the solidity of the merge node of their branch; the
+selected cores are ringed. (c)~Solidity of the 267 tested merge nodes (maximum 0.718), all below $s=0.93$ (dotted): the tie-break never
+fires on real dev data. (d)~Volume of the 612 instances produced on this crop with no floor; 18 lie below $V_{\min}=0.1\,\Vg$ (dotted).}
+\label{fig:selector}
+\end{figure}
+
+\paragraph{How the selector and mask reached this form.} Three versions were frozen and run on the test crops. They differ as
+follows; all used the same tree and the same watershed.
+\begin{itemize}
+\item \textbf{First selector.} Candidates were nodes above a volume floor of one ball of radius $\rg/2$. The mask was the Otsu mask
+of the BA-TOS preprocessing (opening-by-reconstruction image). Test pooled TP/FP/FN 8534/2/80 (F1@0.50 0.9952). The
+synthetic packs then showed two failures. Pairs with neck $w/r\ge 0.6$ merged (F1 0.000), because each sphere's node above
+the neck holds fewer voxels than the floor. Two packs collapsed into giant nodes (F1 0.025 and 0.012).
+\item \textbf{Intermediate.} The volume floor was replaced by the branch-height floor $\alpha$, the volume cap $\beta$, the
+convexity tie-break $s$ and the instance floor $V_{\min}$, selected on dev, pairs and ellipsoids (Section~\ref{sec:synth}).
+The mask was unchanged. Test 8611/6/3 without seed-ignore (8613/4/1 with it). Crop-macro mIoU was 0.914 and HD95 3.90. Only 56\,\%
+of grains were within $\pm 5$\,\% volume, and 4 false positives were membrane fragments. The boundary loss came from the
+background subtraction of the opening-by-reconstruction image: it erodes grain faces, which shifts the boundary inward.
+\item \textbf{Final.} The same selector on the mask above, built from the raw greyscale. Test 8613/4/1, crop-macro mIoU 0.948,
+HD95 1.36, 91.8\,\% within $\pm 5$\,\% volume, no membrane false positive.
+\end{itemize}
+
+%=====================================================================
+\section{Results on real data (52 held-out crops)}
+%=====================================================================
+
+Table~\ref{tab:main} compares the three methods. Each was frozen before its test run, and none was tuned on test.
+Figs.~\ref{fig:methods}--\ref{fig:contacts} show what the numbers mean.
+
+\begin{table}[H]\centering\small
+\caption{52 held-out test crops, 8,614 valid GT grains, pooled over grains. Volume ratio = predicted/GT volume of matched grains
+(mean $\pm$ SD); ``within $\pm$5\,\%'' = share of matched grains whose volume ratio is in $[0.95,1.05]$. HD95 is averaged over
+matched grains. Contacts are against GT 6-adjacency. Membrane FPs are false positives with $\ge 50$\,\% of their voxels on the confining membrane. Runtime is the median per $200^3$ crop; the \DT{} time includes the scale estimate (21\,s), the mask (7\,s)
+and the tree, selector and watershed (54\,s). CPU: AMD Ryzen 7 5700X, 32 GB RAM. GPU: NVIDIA RTX 5060, 8 GB.}
+\label{tab:main}
+\begin{tabular}{lccc}\toprule
+ & BA-TOS & \DT{} & Cellpose-SAM \\\midrule
+TP / FP / FN at IoU 0.50 & 7437 / 354 / 1177 & 8613 / 4 / 1 & 8613 / 32 / 1 \\
+F1@0.50 & 0.907 & \textbf{0.9997} & 0.998 \\
+F1@0.75 & 0.875 & \textbf{0.999} & 0.997 \\
+mIoU (matched grains) & 0.908 & \textbf{0.951} & 0.898 \\
+HD95 [voxel] & 6.51 & 1.27 & \textbf{1.07} \\
+median signed surface distance [voxel] & +0.02 & $-$0.02 & +0.58 \\
+volume ratio & 1.004 $\pm$ 0.113 & 0.986 $\pm$ 0.034 & 1.096 $\pm$ 0.026 \\
+grains within $\pm$5\,\% volume & 50.0\,\% & \textbf{91.8\,\%} & 1.3\,\% \\
+contacts P / R & 0.930 / 0.801 & 0.995 / 0.975 & 0.962 / 0.998 \\
+face-merge instances / GT volume fraction & 4114 / 0.510 & 1421 / 0.093 & 391 / 0.024 \\
+membrane FPs & 1 & 0 & 4 \\
+F1@0.50, dark cores filled & 0.185 & \textbf{0.9997} & 0.998 \\
+runtime per crop (median) & 397\,s CPU & 82\,s CPU & 30\,s GPU \\
+peak memory (median) & 3.2 GB & 5.4 GB & 3.4 GB host, 1.8 GB GPU \\
+learned weights / tuned constants & 0 / 93 & 0 / 6 & 304.6\,M / 0 \\\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Detection and boundaries.} The \DT{} and Cellpose-SAM detect essentially every valid grain; BA-TOS misses 1,177. The
+difference between the first two is in the boundary. Cellpose-SAM's boundary lies about 0.6 voxels outside the GT surface on
+every grain, so its volumes are 9.6\,\% too large on average. Its volume ratio has a small spread but is centred off 1, which is
+why only 1.3\,\% of its grains are within $\pm 5$\,\% volume. The \DT{} boundary sits on the GT surface (median $-0.02$ voxels).
+Per matched grain, its IoU is higher than Cellpose-SAM's on 94.4\,\% of the 8,613 grains (Fig.~\ref{fig:grains}a).
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f05_methods_slices.png}
+\caption{The same slice ($z=100$) of three test crops (rows: EFRGP01\_00\_test01, EMSGP01\_00\_test01, EOSGP01\_01\_test05), same
+grey window. Columns: GT | BA-TOS | \DT{} | Cellpose-SAM, contours over the greyscale, GT contours also drawn in magenta on every
+panel. Crop F1@0.50 in the titles: BA-TOS 0.972 / 0.943 / 0.421, \DT{} 1.000 on all three, Cellpose-SAM 0.998 / 1.000 /
+1.000. On the EO crop BA-TOS, whose scale estimate is half the grain radius, splits most grains.}
+\label{fig:methods}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f06a_render.png}
+\caption{3D surface renders of test crop EFRGP01\_00\_test01 ($200^3$), same camera, same colours: each GT grain has a random
+colour, and a predicted instance takes the colour of the GT grain it overlaps most (grey if none). Left: GT. Middle: \DT. Right:
+Cellpose-SAM. Instance counts in the titles include face-cut grains.}
+\label{fig:render}
+\end{figure}
+
+\paragraph{Face merges and the halo diagnostic.} Most of the \DT's face merges join a valid grain with a grain cut by the crop
+face (1,421 instances, 9.3\,\% of GT volume, Table~\ref{tab:main}). A grain cut by a face loses the part of its EDT that lies
+outside the crop, so its branch often fails the height floor and is absorbed by its neighbour. To test whether this is a
+crop effect, crops were padded with a 20-voxel halo of real greyscale, segmented, and cut back. With an ownership rule (an
+instance belongs to the tile that holds its core) TP is unchanged:
+\begin{itemize}
+\item dev, 12 crops, intermediate selector: face-merge instances 450 $\to$ 11, GT volume fraction in face merges 0.111 $\to$ 0.002
+($-98$\,\%);
+\item test crop EFRGP01\_00\_test01, final method (Fig.~\ref{fig:halo}): face-merge instances 39 $\to$ 2, GT volume fraction in face merges
+0.085 $\to$ 0.004 ($-95$\,\%), TP 270 $\to$ 270 with 0 FP and 0 FN in both cases, matched mIoU 0.966 $\to$ 0.967. The ownership
+rule removes 67 instances whose core lies in the halo; without it, 3 of them overlap the crop enough to count as FP (F1 0.994).
+\end{itemize}
+Face merges are therefore a property of isolated crops, and full-volume tiling with a halo removes them (Section~\ref{sec:plan}).
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f06b_halo.png}
+\caption{Face merges of the \DT{} on test crop EFRGP01\_00\_test01. Left: the crop segmented alone. Right: the crop segmented
+with 20 voxels of real greyscale on every side, cut back to $200^3$, keeping the instances whose core lies inside. Red: instances
+covering $\ge 50$\,\% of two or more GT grains; grey: all other instances. With the halo, a face-cut grain keeps its full EDT
+and its own branch.}
+\label{fig:halo}
+\end{figure}
+
+\paragraph{Errors.} Table~\ref{tab:errors} classifies every error of the \DT{} and of Cellpose-SAM at IoU 0.50, after visual
+inspection in three orthogonal planes (Fig.~\ref{fig:gallery}).
+
+\begin{table}[H]\centering\small
+\caption{All errors at IoU 0.50 on the 52 test crops (no seed-ignore; \DT{} 4 FP + 1 FN, Cellpose-SAM 32 FP + 1 FN).
+``GT doubtful'': the reference itself looks wrong on inspection. GT grain 261 of EORGP01\_00\_test01 (36,112 voxels, about
+$2.5\,\Vg$) is two touching spheres with a visible neck, labelled as one grain. It is the only FN of both methods.}
+\label{tab:errors}
+\begin{tabular}{lcc}\toprule
+class & \DT & Cellpose-SAM \\\midrule
+GT doubtful: GT 261 split into its two spheres (1 FN + 2 FP) & 3 & 3 \\
+GT doubtful: other (unlabelled grain cap at a face, grains missing from GT) & 1 & 1 \\
+fragment of a face-cut grain & 0 & 19 \\
+membrane fragment & 1$^\ast$ & 8 \\
+split of a valid grain & 0 & 2 \\\midrule
+total & 5 & 33 \\\bottomrule
+\end{tabular}
+
+\smallskip\footnotesize $^\ast$ 47\,\% of its voxels lie on the membrane, below the 50\,\% of the membrane-FP count in
+Table~\ref{tab:main}.
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f07a_errors_distance_tree.png}
+\caption{All five errors of the \DT{} on the 52 test crops, three orthogonal planes through the error, $80^3$ window. Row 1:
+EORGP01\_00\_test01, GT grain 261 (two spheres labelled as one) split into its two spheres (FP 79 and 200, 17,580 and 17,739
+voxels), giving one FN and two FP. Row 2: EORGP01\_01\_test08, FP 158, a grain cap of 2,385 voxels at the $y=199$ face with no GT
+label. Row 3: EMRGP01\_01\_test06, FP 168, 2,174 voxels, 47\,\% on the membrane. GT contours magenta, error instance red.}
+\label{fig:gallery}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f07b_errors_cellpose.png}
+\caption{Six of the 32 Cellpose-SAM false positives, same layout: two of each frequent class (fragment of a face-cut grain,
+membrane fragment) and one of each rare class (split of a valid grain, GT doubtful). 19 of its 32 FP are fragments of face-cut grains that the seed-ignore rule does not discard because less than
+half of the fragment lies in the excluded grain.}
+\label{fig:gallery-cp}
+\end{figure}
+
+\begin{figure}[H]\centering
+\begin{subfigure}{0.40\linewidth}\includegraphics[width=\linewidth]{f08a_iou_scatter.png}\caption{}\end{subfigure}\hfill
+\begin{subfigure}{0.58\linewidth}\includegraphics[width=\linewidth]{f08b_volume_ratio.png}\caption{}\end{subfigure}
+\caption{Per-grain accuracy on the 52 test crops. (a)~IoU of each matched GT grain, \DT{} against Cellpose-SAM (8,613 grains
+matched by both); the \DT{} is higher on 94.4\,\% of them (median 0.958 vs 0.898). (b)~Volume ratio of matched grains, shaded
+band $\pm 5$\,\%: BA-TOS 1.004 $\pm$ 0.113 (50.0\,\% inside, 7,437 grains), \DT{} 0.986 $\pm$ 0.034 (91.8\,\%), Cellpose-SAM
+1.096 $\pm$ 0.026 (1.3\,\%).}
+\label{fig:grains}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f08c_boundary_profiles.png}
+\caption{Boundary placement on three grains at the 5th, 50th and 95th percentile of the \DT{} IoU (test crops
+EOSGP01\_00\_test02 GT 7920, EOSGP01\_01\_test05 GT 4042, EFSGP01\_00\_test03 GT 21929). Left: central $z$ slice with GT (magenta, drawn last), \DT{} (blue) and Cellpose-SAM (orange) contours. Right: radial
+distance of each method's contour minus that of the GT contour along rays from the GT centroid (positive = outside GT), with the
+grain IoU and 3D mean signed surface distance in the legend. Cellpose-SAM lies about one voxel outside on most of the contour.}
+\label{fig:profiles}
+\end{figure}
+
+\paragraph{Contacts.} Against GT 6-adjacency (28,941 contacts between valid grains), the \DT{} recovers 97.5\,\% with
+precision 0.995. Cellpose-SAM recovers 99.8\,\% with precision 0.962: its outward boundary makes neighbours touch, which also
+creates false contacts. Fig.~\ref{fig:contacts} shows the contact graph on the crops with the lowest, median and highest \DT{}
+recall. The contacts the \DT{} loses are small: the grains touch through a blurred rim that lies below the Otsu level, and its
+boundary, which sits on the GT surface, leaves a one-voxel gap (Section~\ref{sec:limits}). Table~\ref{tab:tol} shows that
+relaxing the contact definition recovers part of them at the cost of false contacts.
+
+\begin{table}[H]\centering\small
+\caption{Contacts of the \DT{} under three definitions (52 test crops, 28,941 GT contacts). ``Lost contacts recovered'' counts the
+450 GT contacts that the \DT{} misses under 6-adjacency.}
+\label{tab:tol}
+\begin{tabular}{lccc}\toprule
+contact definition & P / R & false contacts & lost contacts recovered \\\midrule
+6-adjacency (Table~\ref{tab:main}) & 0.995 / 0.975 & 130 & -- \\
+one background voxel allowed between the instances & 0.986 / 0.989 & 400 & 297 / 450 \\
+26-adjacency & 0.987 / 0.985 & 369 & 205 / 450 \\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f09a_contact_graphs.png}
+\caption{3D contact graphs of the \DT{} on three test crops: lowest recall (EMSGP01\_01\_test05: 516 of 552 GT contacts, 0
+false), median (EFRGP01\_01\_test12: 465 of 475, 0 false) and highest (EFSGP01\_00\_test01: 988 of 991, 1 false). Nodes are grain
+centroids. Light blue: recovered; red: missed; black: false.}
+\label{fig:contacts}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.75\linewidth]{f09b_author_contacts.png}
+\caption{Test crop EFRGP01\_00\_test01, $z=100$: \DT{} labels with the authors' contact points (\texttt{Contacts/ContactPoint},
+full-volume coordinates) within 1.5 voxels of the slice, overlaid as crosses. For all 21 points, both of the listed GT labels are present
+within 2 voxels of the point. The authors' contact pairs are a strict subset of GT 6-adjacency: on the test crops, recall is 1.000
+and precision 0.62--0.67 of 6-adjacency against them, so 6-adjacency is the more complete reference used here.}
+\label{fig:authors}
+\end{figure}
+
+%=====================================================================
+\section{Results on synthetic packs}\label{sec:synth}
+%=====================================================================
+
+The synthetic packs isolate shape from the other properties of the data. Each pack is $128^3$ voxels, cut from a periodic box of
+168 voxels at packing density 0.55. Grains are rendered at the dev medians (pore 20,000, grain 48,800), with Gaussian blur
+$\sigma=1$ voxel and noise of 3\,\% of the grain--pore contrast. Dark cores, when present, are a $0.2$-scaled copy of the grain at
+the pore grey level. There are five seeds per condition, and each is rendered with and without cores, giving 110 packs. The same
+evaluator is used.
+
+\textbf{Tuning set and held-out set.} The pair and ellipsoid packs were used to choose $\alpha$, $\beta$ and $s$; they are design
+data. The sphere and bimodal packs were not used for any choice.
+
+\begin{table}[H]\centering\small
+\caption{Synthetic packs, F1@0.50 pooled over seeds and both renderings (with and without dark cores give identical \DT{}
+results). Valid GT grains per rendering in brackets. ``Tuning'' marks conditions used to choose the parameters.}
+\label{tab:synth}
+\begin{tabular}{llcccc}\toprule
+condition & role & BA-TOS & first selector & \DT{} & Cellpose-SAM \\\midrule
+spheres $r=10$ (788) & held out & 0.181 / 0.000 & 0.991 / 0.989 & 1.000 & 1.000 \\
+ellipsoids AR 1.0--2.0 (751--795) & tuning & 0.000--0.640 & 0.794--1.000 & 1.000 & 1.000 \\
+ellipsoids AR 2.5 (706) & tuning & 0.107 / 0.118 & 1.000 & 1.000 & 1.000 \\
+bimodal $r$ 7 and 14 (1,469) & held out & 0.265 / 0.001 & 0.138 / 0.089 & 1.000 & 1.000 \\
+pairs, neck $w/r$ 0.2, 0.4 (240) & tuning & 0.000 & 1.000 & 1.000 & 1.000 \\
+pairs, neck $w/r$ 0.6 (240) & tuning & 0.000 & 0.000 & 1.000 & 1.000 \\
+pairs, neck $w/r$ 0.8 (240) & tuning & 0.000 & 0.000 & 0.994 & 1.000 \\\bottomrule
+\end{tabular}
+
+\smallskip\footnotesize Where two values are given: with cores / without cores. Pairs $w/r=0.8$: 2 merges of 240 grains, in two
+of the ten packs.
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f11a_synth_slices.png}
+\caption{One slice of a synthetic pack per condition: spheres, ellipsoids with aspect ratio 2.5, bimodal (radii 7 and 14) and
+sphere pairs with neck $w/r=0.8$, rendered with dark cores. GT contours magenta, \DT{} contours blue. The slices are central
+($z=64$) and the grey window is the same as in the real-data figures.}
+\label{fig:synth-slices}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f11b_synth_curves.png}
+\caption{F1@0.50 against ellipsoid aspect ratio (left) and against pair neck radius $w/r$ (right), mean over five seeds; filled markers with dark cores, open markers without. The first selector (volume floor) loses the pairs from $w/r=0.6$, where each sphere's node above the neck is smaller
+than the floor. The \DT{} stays at 1.000 except $w/r=0.8$ (0.994). BA-TOS is near 0 on most conditions: the synthetic grain
+interiors are uniform, so it depends entirely on the rendered cores.}
+\label{fig:synth-curves}
+\end{figure}
+
+\paragraph{The EDT ambiguity and the convexity fix.} The branch-height floor alone cannot separate both cases.
+\begin{itemize}
+\item The smaller sphere of a $w/r=0.8$ pair rises only $0.105\,\rg$ and more above its neck: 240 of 480 pair spheres are at or
+below $0.35\,\rg$.
+\item The secondary EDT maxima inside a 2.5:1 ellipsoid rise $0.10$--$0.29\,\rg$ above the waist (109 branches).
+\end{itemize}
+The two distributions overlap, so every $\alpha$ trades one error for the other. The $\alpha$ sweep (four values on dev, 40 pair
+packs and 50 ellipsoid packs) found no value that keeps all pairs and splits no ellipsoid:
+\begin{itemize}
+\item $\alpha=0.1$ keeps 40/40 pair packs but splits 20 ellipsoids;
+\item $\alpha=0.2$ splits none but merges every $w/r=0.8$ pair.
+\end{itemize}
+Along the ridge the two cases have the same depth profile (Fig.~\ref{fig:edt-ambiguity}, left), but they differ in shape: an
+ellipsoid is convex, and two spheres joined by a neck are not. The solidity of the merge node separates them:
+\begin{itemize}
+\item pair necks: 911 nodes, maximum solidity 0.806;
+\item contacts between ellipsoids: 3,793 nodes, maximum 0.788;
+\item real dev contacts: 2,158 nodes, maximum 0.760;
+\item waists inside AR 2.0--2.5 ellipsoids that caused splits: solidity $\ge 0.95$.
+\end{itemize}
+The solidity sweep $s\in\{0.90,0.93,0.95,0.97\}$ kept all 40 pair packs at F1 1.00 and split no ellipsoid for $s\le 0.95$; at
+0.97, three AR 2.5 grains split again. $s=0.93$ lies in the middle of the gap. On dev no merge node reaches 0.90, so the dev labels
+are unchanged by the tie-break. These sweeps used the mask of the intermediate version; the solidity values are geometric and do
+not depend on the grey-level step.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f11c_edt_ambiguity.png}
+\caption{The EDT ambiguity. Left: ridge of the EDT (maximum EDT on each cross-section along the main axis, both axes in units of $\rg$) of one $w/r=0.8$
+sphere pair ($\rg=9$) and of one AR 2.5 ellipsoid ($\rg=6$), each isolated. Middle: branch heights above the merge node, for the
+smaller sphere of $w/r=0.8$ pairs (240 of 480 are $\le 0.35\,\rg$) and for the secondary branches inside elongated ellipsoids
+(109); the two distributions overlap between 0.1 and 0.2\,$\rg$. Right: digital solidity of tested merge nodes (density). Two grains (pair necks,
+ellipsoid contacts, real dev contacts) stay at or below 0.81; waists inside one elongated grain reach 0.95--1.00. Dotted:
+$s=0.93$; grey band: the gap between the two groups.}
+\label{fig:edt-ambiguity}
+\end{figure}
+
+\paragraph{Bimodal packs (held out).} A single scale $\rg$ (6 on these packs) serves both grain sizes
+(Fig.~\ref{fig:bimodal}). Over 10 packs, the \DT{} recovers 238/238 large and 2,699/2,700 small grains. BA-TOS recovers 23\,\% of
+the large and 9\,\% of the small grains.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f12_bimodal.png}
+\caption{Bimodal pack (radii 7 and 14, equal volume shares, seed 0, with cores), $z=64$. Each instance is coloured by its volume
+class (light blue: small, $r=7$; dark blue: large, $r=14$). Left to right: GT, \DT, Cellpose-SAM; 3D render of the \DT{} labels.
+Table~\ref{tab:bimodal} gives per-class recall and mIoU over the 10 bimodal packs.}
+\label{fig:bimodal}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\caption{Bimodal packs (10 packs: 5 seeds, with and without cores), per GT size class: recall at IoU 0.50 / mIoU of matched
+grains. BA-TOS failed on one pack (seed 0, with cores) and is scored empty there.}
+\label{tab:bimodal}
+\begin{tabular}{lcccc}\toprule
+size class & grains & BA-TOS & \DT{} & Cellpose-SAM \\\midrule
+large, $r=14$ & 238 & 0.231 / 0.618 & 1.000 / 0.963 & 1.000 / 0.958 \\
+small, $r=7$ & 2,700 & 0.091 / 0.847 & 0.9996 / 0.924 & 1.000 / 0.906 \\\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Sensitivity and cost}
+%=====================================================================
+
+\paragraph{Sensitivity.} Figure~\ref{fig:sens} sweeps five selector settings one at a time on the 12 dev crops (2,808
+valid grains); all numbers in this paragraph are dev, pooled over crops. With the other parameters frozen, F1@0.50 is 1.000 for
+$\alpha \in [0.075, 0.20]$, for every $\beta$ from 2 to 16, for every $s$ from 0.85 to off, for $V_{\min} \in [0.025, 0.5]\,\Vg$,
+and for $\rg$ factors 0.9--1.2. The failures are at the ends of the ranges: $\alpha = 0.05$ gives 8 FP and 1 FN (F1 0.998),
+$V_{\min} = 0$ leaves 46 small fragments as FP (F1 0.992), and an $\rg$ factor of 0.8 gives 1 FP (F1 0.9998). Matched mIoU stays
+between 0.9561 and 0.9566 in every run. The setting that moves most is the count of face-merge instances: it grows with $\alpha$
+from 291 ($\alpha=0.05$) to 624 ($\alpha=0.20$), is 417 at the frozen value, and grows with the $\rg$ factor from 369 (0.8) to 477
+(1.2). The solidity tie-break $s$ changes nothing on dev, as Fig.~\ref{fig:selector}(c) predicts. The two mask settings (core
+erosion $\rg$, opening $\rg/2$) were not swept. These are 192 runs of the frozen code with one argument changed; they were not used
+to choose the frozen values, which were set before the sweep.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f13_sensitivity.png}
+\caption{Sensitivity on the 12 dev crops (2,808 valid grains). Each panel sweeps one parameter with the others frozen; the frozen
+value is ringed (black circle). Top: pooled F1@0.50. Bottom: mean IoU of matched grains. $\rg$ factor multiplies the scale used by the selector
+($\alpha$, $\beta$, $V_{\min}$, $g$) only; the mask is unchanged. $V_{\min}$ is applied to one run without floor, which is exact
+because the floor only deletes instances.}
+\label{fig:sens}
+\end{figure}
+
+\paragraph{Cost.} On one CPU (Ryzen 7 5700X, 8 cores), the \DT{} needs a median of 82\,s per $200^3$ crop: 21\,s for the scale
+estimate, 7\,s for the mask and 54\,s for the tree, selector and watershed. Its peak memory is 5.4 GB (Fig.~\ref{fig:cost}). The
+maximum of 445\,s was measured while other jobs were running. BA-TOS needs 397\,s and 3.2 GB. Cellpose-SAM needs 30\,s on the
+GPU (model evaluation only) with 1.8 GB of GPU memory reserved. 
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{f14_cost.png}
+\caption{Runtime (left) and peak memory (right) per test crop for the three methods. BA-TOS and the \DT{} run on the CPU (AMD
+Ryzen 7 5700X); Cellpose-SAM runs on an NVIDIA RTX 5060 (8 GB); its time is the model evaluation only and its memory is host memory (it
+also reserves 1.8 GB of GPU memory). The \DT{} runtime includes the scale estimate, the mask and the tree, selector and
+watershed. The \DT{} runs were made three at a time, so its peaks of 290--445\,s include contention. Different devices: this is not
+a like-for-like speed comparison.}
+\label{fig:cost}
+\end{figure}
+
+%=====================================================================
+\section{Limitations and open points}\label{sec:limits}
+%=====================================================================
+
+\begin{itemize}
+\item \textbf{Face merges in isolated crops.} 9.3\,\% of the GT volume of the test crops lies in face merges of the \DT{}
+(Cellpose-SAM 2.4\,\%). The halo diagnostic removes 98\,\% of this volume on the 12 dev crops (intermediate selector) and 95\,\% on one test crop (final method). This is a crop effect, but it has not yet been shown on
+full volumes.
+\item \textbf{Small contacts through blurred rims.} Of the GT contacts that the \DT{} misses and the intermediate version found,
+450 are small (median 19 contact faces against 110 for all contacts). In 414 of them the GT contact voxels are at or below the
+Otsu level: the grains touch through a partial-volume rim. A tolerant contact definition recovers 297 but adds 270 false
+contacts (Table~\ref{tab:tol}).
+\item \textbf{Bright contacts.} In 8 of the 20 worst boundary-bleeding cases on interior crops, two grains touch through a contact
+as bright as the grains. The mask cannot separate these; only the tree can, and only if the neck is narrow.
+\item \textbf{Broad size distributions on real data.} The synthetic bimodal packs pass with one $\rg$, but the six real
+specimens each have a narrow size distribution. No real specimen with a broad or bimodal distribution has been tested.
+\item \textbf{The reference.} On dev crop EFRGP01\_00\_crop04, an EDT watershed on the GT's own foreground, seeded at the GT grain
+centres, reproduces 98.9\,\% of GT voxels and 95.4\,\% of voxels at grain interfaces. The GT is therefore probably itself an
+EDT-based watershed. This favours EDT methods at the interfaces between grains (not at the grain--pore boundary, where the GT
+follows the grey level). The production of the reference is not documented in the dataset.
+\item \textbf{Two scans, one material.} All data come from one material, one instrument and one resolution ($\rg$ 10--15 voxels).
+The resolution sweep below tests the next question.
+\end{itemize}
+
+%=====================================================================
+\section{Planned experiments}\label{sec:plan}
+%=====================================================================
+
+\begin{enumerate}
+\item \textbf{Resolution sweep.} Downsample the test crops so that $\rg$ goes from 8 to 3 voxels, and find where each method
+breaks. This addresses the small-particle gap named in the literature~\cite{replaysam,svl}.
+\item \textbf{Full volume.} Run the \DT{} on whole scans in tiles with a halo and core ownership, which removes the face merges.
+Then compare the contacts against the authors' \texttt{Contacts} files and track grains from scan 00 to scan 01 against
+\texttt{Tracking}.
+\item \textbf{Optional: distance-tree prompts into SAM.} Use the selected cores as point or box prompts for SAM~2~\cite{sam2},
+for a like-for-like comparison with ReplaySAM~\cite{replaysam}, which prompts at EDT maxima.
+\item \textbf{Optional: optimal cut on the hierarchy.} Replace the greedy selection (regional maxima of $g$ with extinction) with
+an optimal non-overlapping cut of the max-tree that maximises the summed grainness.
+\end{enumerate}
+
+%=====================================================================
+\section{Related work}
+%=====================================================================
+
+\begin{itemize}
+\item \textbf{ReplaySAM}~\cite{replaysam} prompts SAM~2 at EDT maxima, training-free. It reports Dice 0.94 on quartz and iron
+ore, but 0.46 on small particles, and 24--41 GPU hours per volume. Its markers use EDT maxima with a radius rule in voxels.
+\item \textbf{Self-Validated Learning}~\cite{svl} self-trains a particle separator from its own consistency checks. In its study,
+SAM matches 74\,\% of small particles against 89\,\% for watershed.
+\item \textbf{ParticleSeg3D}~\cite{particleseg3d} is an nnU-Net that predicts particle borders and cores after rescaling to a
+normalised particle size. It needs annotated volumes and a GPU, and retraining for new materials.
+\item \textbf{Burgmann et al.}~\cite{burgmann2022} adapt the $h$ of the h-extrema transform locally to separate sand and gravel
+particles. The rule is still on EDT depth, which Section~\ref{sec:synth} shows cannot separate a neck from a waist.
+\item \textbf{ImageGrains 2.0}~\cite{imagegrains} fine-tunes Cellpose models for 2D grain images of sediments. It is 2D, and
+the models must be retrained per domain.
+\item \textbf{EM3M}~\cite{em3m} is an electron-micrograph dataset for microstructure segmentation. It reports that the Cellpose
+size model fails under large size diversity.
+\item \textbf{Shape spaces}~\cite{xu2016}: Xu, Géraud and Najman select nodes of a tree-based image representation by attributes
+and extinction in the space of shapes. The \DT{} applies this principle to the max-tree of the EDT instead of an intensity tree.
+\item \textbf{Persistence}~\cite{robins2016}: Robins et al.\ use persistent homology of the distance transform of micro-CT images
+of bead packs, sand and rocks to measure pore throats and percolating radii. The merge levels of the EDT max-tree are the same
+quantity, read here as contact neck radii.
+\end{itemize}
+\textbf{The gap.} Every training-free pipeline above separates grains by EDT depth, with $h$ or radii in voxels. The learned ones
+need GPUs, labels or retraining, and they place the boundary by appearance, as the 0.6-voxel offset of Cellpose-SAM shows. We
+know of no method that separates grains by the shape of nodes in a hierarchy of the EDT, with every rule expressed in units of a
+GT-free grain radius, and that reports contacts as part of the hierarchy.
+
+%=====================================================================
+\begin{thebibliography}{99}\small
+\bibitem{pinzon2025} G. Pinzón, E. Andò, A. Tengattini, G. Viggiani, ``X-ray tomography analysis of particle morphology
+influence on granular deformation processes,'' \emph{Open Geomechanics}, vol.~6, p.~A2, 2025.
+\bibitem{pinzon2023} G. Pinzón, E. Andò, A. Tengattini, G. Viggiani, ``4D image data and experimental results for granular
+deformation processes,'' Zenodo record 8014905, 2023.
+\bibitem{wiebicke2017} M. Wiebicke, E. Andò, I. Herle, G. Viggiani, ``On the metrology of interparticle contacts in sand from
+x-ray tomography images,'' \emph{Meas. Sci. Technol.}, vol.~28, no.~12, 124007, 2017.
+\bibitem{batos} F. V. Dias, Z. K. G. Patrocínio Jr., N. Passat, Y. Kenmochi, S. J. F. Guimarães, ``BA-TOS: Boundary-Aware
+Tree-of-Shapes Markers for 3D Grain Instance Segmentation in Micro-CT,'' SIBGRAPI 2026 (accepted).
+\bibitem{ballester2003} C. Ballester, V. Caselles, P. Monasse, ``The tree of shapes of an image,'' \emph{ESAIM: COCV}, vol.~9,
+pp.~1--18, 2003.
+\bibitem{higra} B. Perret, G. Chierchia, J. Cousty, S. J. F. Guimarães, Y. Kenmochi, L. Najman, ``Higra: Hierarchical graph
+analysis,'' \emph{SoftwareX}, vol.~10, 100335, 2019.
+\bibitem{cpsam} M. Pachitariu, M. Rariden, C. Stringer, ``Cellpose-SAM: superhuman generalization for cellular segmentation,''
+bioRxiv, doi:10.1101/2025.04.28.651001, 2025.
+\bibitem{replaysam} B. Wang, Y. Zhang, P. D. Lösel, A. Kingston, M. Knackstedt, ``ReplaySAM: Zero-shot 3D particle-pack
+segmentation with SAM 2,'' arXiv:2611.30016, 2026.
+\bibitem{svl} P. D. Lösel, A. Barron, Y. Zhang, M. Fabian, B. Young, N. Francois, A. M. Kingston, ``Self-Validated Learning for
+particle separation: A correctness-based self-training framework without human labels,'' arXiv:2508.16224, 2025.
+\bibitem{particleseg3d} K. Gotkowski, S. Gupta, J. R. A. Godinho, C. G. S. Tochtrop, K. H. Maier-Hein, F. Isensee,
+``ParticleSeg3D: A scalable out-of-the-box deep learning segmentation solution for individual particle characterization from micro
+CT images in mineral processing and recycling,'' \emph{Powder Technology}, vol.~434, 119286, 2024.
+\bibitem{burgmann2022} S. Burgmann, M. Godehardt, K. Schladitz, W. Breit, ``Separation of sand and gravel particles in 3D images
+using the adaptive h-extrema transform,'' \emph{Powder Technology}, vol.~404, 117468, 2022.
+\bibitem{imagegrains} D. Mair, G. Witz, A. Do Prado, P. Garefalakis, A. Wild, F. Ville, B. Schuster, M. Horn, J. Österle, S. C.
+Fabbri, C. Litty, S. Achleitner, S. Leistner, C. Hiller, F. Schlunegger, ``ImageGrains 2.0: Improved precision and
+generalization for grain segmentation,'' \emph{Earth Surface Dynamics}, vol.~14, no.~4, pp.~527--551, 2026.
+\bibitem{em3m} N. Wang, Z. Xia, Y. Li, S. Zhang, S. Tang, Z. Fan, X. Fang, H. Tao, G. Ke, Y. Hong, ``EM3M: An electron micrograph
+dataset for microstructural segmentation and generation,'' arXiv:2508.16239, 2025 (accepted at ECCV 2026).
+\bibitem{sam2} N. Ravi et al., ``SAM 2: Segment anything in images and videos,'' arXiv:2408.00714, 2024.
+\bibitem{xu2016} Y. Xu, T. Géraud, L. Najman, ``Connected filtering on tree-based shape-spaces,'' \emph{IEEE Trans. Pattern Anal.
+Mach. Intell.}, vol.~38, no.~6, pp.~1126--1140, 2016.
+\bibitem{robins2016} V. Robins, M. Saadatfar, O. Delgado-Friedrichs, A. P. Sheppard, ``Percolating length scales from topological
+persistence analysis of micro-CT images of porous materials,'' \emph{Water Resources Research}, vol.~52, no.~1, pp.~315--329, 2016.
+\end{thebibliography}
+
+%=====================================================================
+\appendix
+\section{Parameters}\label{app:params}
+
+\begin{table}[H]\centering\small
+\caption{The six parameters of the \DT{}, all dimensionless or in units of the GT-free grain radius $\rg$
+($\Vg=\tfrac43\pi\rg^3$). The selector values were chosen on the dev crops and on the pair and ellipsoid packs. The mask values
+were set once and not swept.}
+\begin{tabular}{llll}\toprule
+parameter & value & step & role \\\midrule
+$\alpha$ & $0.1\,\rg$ & selector & minimum branch height of a candidate node \\
+$\beta$ & $8\,\Vg$ & selector & maximum volume of a candidate node \\
+$s$ & 0.93 & selector & no split below a merge node ($\le 8\Vg$) with solidity $\ge s$ \\
+$V_{\min}$ & $0.1\,\Vg$ & selector & minimum instance volume after the watershed \\
+core erosion & $\rg$ & mask & specimen core $C$ = convex hull eroded by this radius \\
+membrane opening & $\rg/2$ & mask & opening radius in the band between hull and core \\\bottomrule
+\end{tabular}
+\end{table}
+
+Fixed choices that are not parameters: Otsu thresholds; 6-adjacency for the tree, the watershed and contacts; the 1st--99th
+percentile rescaling; the pattern-spectrum radii 2--40.
+
+\end{document}

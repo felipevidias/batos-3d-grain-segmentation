@@ -1,0 +1,4 @@
+method,TP / FP / FN,F1@0.50,seed-ignore TP / FP / FN,HD95 (matched pairs),contacts vs authors P / R,contacts vs GT 6-adj. P / R,face-merge instances (with excluded),valid grains in face-merges,face-merge GT volume fraction
+6c-v3 candidate prep-lite,2808 / 0 / 0,1.0000,2808 / 0 / 0,1.15,0.629 / 1.000,0.998 / 0.981,417 (417),67,0.087
+6c-v2 (frozen),2808 / 0 / 0,1.0000,2808 / 0 / 0,2.13,0.619 / 1.000,0.987 / 0.986,450 (450),234,0.111
+Cellpose-SAM (cpsam_v2),2808 / 13 / 0,0.9977,n/a,1.04,0.595 / 1.000,0.962 / 0.999,142 (142),18,0.029

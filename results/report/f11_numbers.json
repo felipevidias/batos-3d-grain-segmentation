@@ -1,0 +1,43 @@
+{
+ "profiles": {
+  "pair": [
+   "pairs_w0p8_s0_nocore",
+   1,
+   2
+  ],
+  "ellipsoid": [
+   "ellipsoid_ar2p5_s0_nocore",
+   567
+  ]
+ },
+ "pair_sphere_h": {
+  "n": 480,
+  "min": 0.1054111268284463,
+  "max": 1.0999438818457403
+ },
+ "split_grain_secondary_h": {
+  "n": 109,
+  "min": 0.1001406767692218,
+  "max": 0.2939886649449666
+ },
+ "pair necks": {
+  "n": 911,
+  "max": 0.8062015503875969,
+  "n_ge_0.95": 0
+ },
+ "contacts, ellipsoid packs": {
+  "n": 3793,
+  "max": 0.7884151246983105,
+  "n_ge_0.95": 0
+ },
+ "contacts, real dev crops": {
+  "n": 2158,
+  "max": 0.760498687664042,
+  "n_ge_0.95": 0
+ },
+ "inside one ellipsoid, a/b 2.0-2.5": {
+  "n": 87,
+  "max": 1.0,
+  "n_ge_0.95": 30
+ }
+}

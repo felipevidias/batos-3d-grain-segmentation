@@ -4,7 +4,7 @@
   true_dual selector (`configs/sensitivity_global.yaml`, group `selector`), re-run from `true_dual` downstream;
   evaluation `evaluate_v2` with markers (rule dominant, seed-ignore, no size filter == Table II protocol).
 - 408 crop-jobs = 12 identity + 33 perturbations × 12; **408/408 complete, 0 failed.**
-- Code: launched at 8cceddf + uncommitted Phase 5a code (committed unchanged as 4a4f259); resumed twice on 4a4f259
+- Code: launched at c18b927 + uncommitted Phase 5a code (committed unchanged as 866e2d4); resumed twice on 866e2d4
   (power outage 13:43; Claude Code memory-pressure kill 16:37). Partial job folders were deleted and re-run; completed
   jobs were never re-run. Budget 22 GB / 10 workers until 16:37, then 16 GB / 8 workers (runs are deterministic).
 - Raw outputs: `C:\BA_TOS_DATA\runs\sensitivity\<param>_<value>\<crop>\{metrics.csv, run.json, commands.log}`.

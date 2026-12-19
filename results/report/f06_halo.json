@@ -1,0 +1,41 @@
+{
+ "crop_id": "EFRGP01_00_test01",
+ "pad": 20,
+ "unpadded": {
+  "tp_iou050": 270.0,
+  "fp_iou050": 0.0,
+  "fn_iou050": 0.0,
+  "f1_iou050": 1.0,
+  "mean_matched_iou050": 0.9660862380919024,
+  "face_merge_instances": 39.0,
+  "face_merge_instances_excluded": 39.0,
+  "face_merge_gt_grains": 85.0,
+  "face_merge_gt_valid": 10.0,
+  "face_merge_gt_volume_fraction": 0.0852435972947249
+ },
+ "padded_raw": {
+  "tp_iou050": 270.0,
+  "fp_iou050": 3.0,
+  "fn_iou050": 0.0,
+  "f1_iou050": 0.994475138121547,
+  "mean_matched_iou050": 0.9674844727793449,
+  "face_merge_instances": 2.0,
+  "face_merge_instances_excluded": 2.0,
+  "face_merge_gt_grains": 4.0,
+  "face_merge_gt_valid": 0.0,
+  "face_merge_gt_volume_fraction": 0.004465910298266612
+ },
+ "padded_owned": {
+  "tp_iou050": 270.0,
+  "fp_iou050": 0.0,
+  "fn_iou050": 0.0,
+  "f1_iou050": 1.0,
+  "mean_matched_iou050": 0.9674844727793449,
+  "face_merge_instances": 2.0,
+  "face_merge_instances_excluded": 2.0,
+  "face_merge_gt_grains": 4.0,
+  "face_merge_gt_valid": 0.0,
+  "face_merge_gt_volume_fraction": 0.004465910298266612
+ },
+ "instances_removed_halo": 67
+}

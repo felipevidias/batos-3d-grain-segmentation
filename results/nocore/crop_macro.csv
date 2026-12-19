@@ -1,0 +1,13 @@
+set,method,crops,n,F1@0.50,min F1@0.50,mIoU,empty predictions
+dev,6c-v2 (batos-6c-v2),original,12,1.000 ± 0.000,1.000,0.917,0
+dev,6c-v2 (batos-6c-v2),core-free,12,1.000 ± 0.000,1.000,0.902,0
+dev,BA-TOS-SF (v3),original,12,0.979 ± 0.011,0.958,0.916,0
+dev,BA-TOS-SF (v3),core-free,12,0.277 ± 0.254,0.000,0.796,0
+dev,Cellpose-SAM (cpsam_v2),original,12,0.998 ± 0.004,0.987,0.888,0
+dev,Cellpose-SAM (cpsam_v2),core-free,12,1.000 ± 0.001,0.998,0.895,0
+test,6c-v2 (batos-6c-v2),original,52,0.999 ± 0.003,0.986,0.914,0
+test,6c-v2 (batos-6c-v2),core-free,52,0.999 ± 0.003,0.986,0.907,0
+test,BA-TOS-SF (v3),original,52,0.896 ± 0.168,0.398,0.902,0
+test,BA-TOS-SF (v3),core-free,52,0.158 ± 0.258,0.000,0.476,0
+test,Cellpose-SAM (cpsam_v2),original,52,0.998 ± 0.004,0.980,0.899,0
+test,Cellpose-SAM (cpsam_v2),core-free,52,0.998 ± 0.003,0.983,0.902,0

@@ -4,7 +4,7 @@
 %%% 0 => hide slide number
 \def\insertpagenumber{1}
 
-\title[Contribution map]{Where does BA-TOS contribute?\\[4pt]{\LARGE Problem, solution space, gaps}}
+\title[Contribution map]{Where does BA-TOS contribute?\\[4pt]{\LARGE From dark cores to grain shape}}
 \date{December 2026}
 \author[Felipe Vilhena Dias]{Felipe Vilhena Dias\\Zenilton K. G. Patroc\'inio Jr. -- Nicolas Passat -- Yukiko Kenmochi -- Silvio Jamil F. Guimar\~aes}
 \institute[]{}
@@ -22,6 +22,7 @@
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{adjustbox}
+\usetikzlibrary{positioning,arrows.meta}
 \usetheme{pucvirtual}
 
 \setbeamertemplate{navigation symbols}{}
@@ -29,7 +30,7 @@
 \renewcommand{\arraystretch}{1.1}
 
 \newcommand{\SF}{BA-TOS-SF}
-\newcommand{\rg}{r_{\mathrm{granulo}}}
+\newcommand{\D}{BA-TOS-D}
 
 \begin{document}
 
@@ -42,49 +43,79 @@
 % 1
 \begin{frame}{What I did}
 \centering
-\includegraphics[width=0.78\linewidth,height=0.50\textheight,keepaspectratio]{cm6_heldout_bars.png}
-\vspace{0.05cm}
+\begin{tikzpicture}[box/.style={draw, rounded corners=3pt, line width=0.8pt, align=center, text width=3.8cm,
+                    minimum height=2.3cm, font=\footnotesize}, arr/.style={-{Stealth[length=7pt]}, line width=1.2pt}]
+\node[box] (a) {\textbf{\SF}\\[2pt] markers = dark grain cores\\(brightness)\\[5pt]
+                F1 \textbf{0.907}\quad mIoU \textbf{0.902}};
+\node[box, right=0.7cm of a] (b) {\textbf{6c-v2}\\[2pt] grains = EDT max-tree nodes\\(shape: height,\\ volume, convexity)\\[5pt]
+                F1 \textbf{0.9995}\quad mIoU \textbf{0.914}};
+\node[box, right=0.7cm of b, line width=1.6pt] (c) {\textbf{6c-v3 = \D}\\[2pt] plain raw-grey mask\\(no background subtraction)\\[5pt]
+                F1 \textbf{0.9997}\quad mIoU \textbf{0.948}};
+\draw[arr] (a) -- (b);
+\draw[arr] (b) -- (c);
+\end{tikzpicture}
+
+\vspace{0.1cm}
+{\tiny 52 held-out test crops, 6 specimens. F1@0.50 pooled over 8,614 grains; mIoU mean over crops.}
+
+\vspace{0.25cm}
 \raggedright
 \footnotesize
 \begin{itemize}
-  \item Found why the published method failed on boundary crops and fixed it with one line; the safeguard is no
-        longer needed.
-  \item Made the method scale-free: every size now follows from one grain radius estimated from the image.
-  \item Tested once on 52 unseen crops of 6 specimens: F1 0.54 $\rightarrow$ 0.91.
-  \item Comparison against Cellpose-SAM: it detects better (0.998) but makes every grain $\sim$10\,\% too large
-        and needs a GPU; ours runs on a CPU with no training.
+  \item Brightness $\rightarrow$ shape: false negatives 1,177 $\rightarrow$ 3.
+  \item Plain mask: boundaries on the GT; grains within $\pm$5\,\% volume 56\,\% $\rightarrow$ 92\,\%.
+  \item Dark cores removed from the images: \SF{} 0.907 $\rightarrow$ 0.185; \D{} unchanged.
 \end{itemize}
 \end{frame}
 
 % ---------------------------------------------------------------------------
 % 2
-\begin{frame}{What we can do}
+\begin{frame}{Comparison against Cellpose-SAM}
+\begin{columns}[T,onlytextwidth]
+\column{0.56\textwidth}
 \centering
-\includegraphics[width=0.74\linewidth,height=0.50\textheight,keepaspectratio]{cm4_weak_link.png}
-\vspace{0.05cm}
+\scriptsize
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccc}
+\toprule
+ & \SF & \textbf{\D} & Cellpose-SAM \\
+\midrule
+F1@0.50 / F1@0.75 & 0.907 / 0.875 & \textbf{0.9997 / 0.999} & 0.998 / 0.997 \\
+mIoU (matched grains) & 0.908 & \textbf{0.951} & 0.898 \\
+boundary offset [voxel] & +0.02 & $-$0.02 & +0.58 \\
+grains within $\pm$5\,\% volume & 50\,\% & \textbf{92\,\%} & 1\,\% \\
+contacts P / R & 0.930 / 0.801 & \textbf{0.995} / 0.975 & 0.962 / \textbf{0.998} \\
+F1@0.50, dark cores removed & 0.185 & \textbf{0.9997} & 0.998 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+
+\vspace{0.1cm}
+{\tiny Pooled over 52 held-out crops (8,614 grains). Boundary offset: median signed surface distance.}
+
+\vspace{0.25cm}
 \raggedright
 \footnotesize
 \begin{itemize}
-  \item Every method (watershed, ReplaySAM, SVL) builds its markers or prompts from EDT maxima with constants in voxels.
-  \item The gaps the literature names: small particles, voxel constants, GPU cost, contacts.
-  \item Grey-level hierarchies cannot separate touching grains (87\,\% of contacts have no neck). The distance
-        hierarchy contains every grain: 1.000 with GT, 0.958 without GT on crop04, contacts P 0.98 / R 0.90.
+  \item Same detection; \D{} measures volume and boundary better.
+  \item Cellpose-SAM: better contact recall; GPU, 305\,M weights, 30\,s.
+  \item \D: CPU, 6 constants in units of the grain radius, 81\,s.
 \end{itemize}
+\column{0.42\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.80\textheight,keepaspectratio]{cmap_iou_scatter_6cv3.png}
+\end{columns}
 \end{frame}
 
 % ---------------------------------------------------------------------------
 % 3
 \begin{frame}{What I plan to do}
-\centering
-\includegraphics[width=0.82\linewidth,height=0.50\textheight,keepaspectratio]{cm9_roadmap.png}
-\vspace{0.05cm}
-\raggedright
 \footnotesize
 \begin{itemize}
-  \item Finish the distance hierarchy: 12 crops, 2$\times$ scale, then the unseen test set.
-  \item Resolution sweep ($r$ = 8 down to 3 voxels) against Cellpose-SAM: this decides the claim.
-  \item Contacts on full volumes against the authors' files; grain tracking from scan 00 to 01.
-  \item \textbf{Questions for you:} which venue, and which coauthors?
+  \setlength{\itemsep}{10pt}
+  \item \textbf{Resolution sweep:} grain radius 8 down to 3 voxels; where does each method break?
+  \item \textbf{Bimodal sizes:} synthetic bimodal packs pass (1.000); test real scans with a wide size range.
+  \item \textbf{Full volume:} tiled \D{} (halo removes face merges); contacts against the authors' ContactPoint files.
 \end{itemize}
 \end{frame}
 

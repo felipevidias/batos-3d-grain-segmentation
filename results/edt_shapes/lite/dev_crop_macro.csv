@@ -1,0 +1,4 @@
+method,crops,F1@0.50,min F1@0.50,F1@0.75,F1@0.50 seed-ignore,mIoU,HD95,face-merge GT volume fraction
+6c-v3 candidate prep-lite,12,1.000 ± 0.000,1.000,1.000,1.000,0.955,1.15,0.086 ± 0.011
+6c-v2 (frozen),12,1.000 ± 0.000,1.000,1.000,1.000,0.917,2.27,0.114 ± 0.023
+Cellpose-SAM (cpsam_v2),12,0.998 ± 0.004,0.987,0.998,n/a,0.888,1.04,0.030 ± 0.011

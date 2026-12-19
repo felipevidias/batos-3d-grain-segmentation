@@ -55,6 +55,8 @@ outside its winning chain removed). Merge nodes above B * V_grain (8 V_grain wit
 The default (--selector volume, no beta) is the frozen 6c of commit d17a969.
 Outputs <out>/<crop_id>/: labels.tif, labels_all.tif (no face rule), cores.tif, mask.tif, shapes.csv, contacts.csv,
 tree.npz, run.json; labels_hmax.tif and labels_dyncut.tif unless --no-baselines.
+--mask M --face-fg F (2026-12-18, 6c-v3 candidate): use the precomputed mask M (batos_v4.prep_lite) instead of step 1, and F as
+the face rule's Otsu foreground; --openrec then only feeds the recorded contrast attribute. Without them nothing changes.
 """
 
 from __future__ import annotations
@@ -240,7 +242,7 @@ def convexity_tiebreak(par, alt, r_max, V, cand, edt, nl, root, s_thr, v_test_ma
 def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_markers: Path | None, out: Path,
         shape_space: str = "pruned", face_rule: str = "flag", baselines: bool = True, selector: str = "volume",
         alpha: float | None = None, beta: float | None = None, convexity: float | None = None,
-        min_instance: str | None = None) -> dict:
+        min_instance: str | None = None, mask_path: Path | None = None, face_fg_path: Path | None = None) -> dict:
     if face_rule not in ("flag", "reject"):
         raise ValueError(face_rule)
     if selector not in ("volume", "height"):
@@ -259,7 +261,18 @@ def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_marke
     img = np.squeeze(tifffile.imread(openrec_path))
     s = r_granulo / constants.R_REF
     sc, specimen = estimate(tifffile.imread(gray))
-    mask, minfo = sf_mask(img, s, specimen)
+    if mask_path is None:
+        mask, minfo = sf_mask(img, s, specimen)
+    else:
+        # 6c-v3 candidate (prep-lite, batos_v4.prep_lite): precomputed GT-free mask used as it is (not intersected with
+        # the v3 specimen, which contains the latex membrane); the face rule's foreground comes from the same builder
+        if face_fg_path is None:
+            raise ValueError("--mask needs --face-fg")
+        mask = np.squeeze(tifffile.imread(mask_path)) > 0
+        if mask.shape != img.shape:
+            raise ValueError(f"mask shape {mask.shape} != image shape {img.shape}")
+        minfo = {"mask_source": str(mask_path), "face_fg_source": str(face_fg_path), "otsu_threshold": None,
+                 "min_component": None, "closing_iterations": None, "mask_fraction": float(mask.mean())}
     tifffile.imwrite(d / "mask.tif", mask.astype(np.uint8), compression="zlib")
     edt = ndi.distance_transform_edt(mask).astype(np.float64)
     v_grain = 4.0 / 3.0 * math.pi * r_granulo ** 3
@@ -366,7 +379,10 @@ def run(crop_id: str, openrec_path: Path, gray: Path, r_granulo: float, sf_marke
     # the empty outer layer also makes grains that only approach the face (reach layer 1, not layer 0) look cut;
     # tie-break: project the touching core voxel onto its nearest face and require Otsu foreground (same threshold,
     # before closing) at that layer-0 voxel, i.e. the grain continues across the face
-    fg = _ws_module().normalize_image(img) > minfo["otsu_threshold"]
+    if face_fg_path is None:
+        fg = _ws_module().normalize_image(img) > minfo["otsu_threshold"]
+    else:
+        fg = np.squeeze(tifffile.imread(face_fg_path)) > 0
     face_rep = np.zeros(len(rep), dtype=bool)
     for i, pos in enumerate(ndi.minimum_position(dface - edt, cores, idx)):
         if slack[i] >= 1.0:
@@ -474,9 +490,11 @@ def main(argv=None) -> int:
     ap.add_argument("--beta", type=float, help="fix F2: candidate volume cap beta * 4/3 pi r_granulo^3 (off if omitted)")
     ap.add_argument("--convexity", type=float, help="fix F1b: no split below a merge node with digital solidity >= S")
     ap.add_argument("--min-instance", help="drop grown instances smaller than this: voxels (e.g. 382) or '<f>vg' = f * V_grain")
+    ap.add_argument("--mask", type=Path, help="precomputed mask (6c-v3 candidate prep-lite); default: the SF mask from --openrec")
+    ap.add_argument("--face-fg", type=Path, help="face-rule foreground matching --mask (required with it)")
     a = ap.parse_args(argv)
     rec = run(a.crop_id, a.openrec, a.gray, a.r_granulo, a.sf_markers, a.out, a.shape_space, a.face_rule,
-              not a.no_baselines, a.selector, a.alpha, a.beta, a.convexity, a.min_instance)
+              not a.no_baselines, a.selector, a.alpha, a.beta, a.convexity, a.min_instance, a.mask, a.face_fg)
     print(json.dumps(rec))
     return 0
 

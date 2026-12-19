@@ -1,0 +1,35 @@
+{
+ "graphs": {
+  "lowest": {
+   "crop_id": "EMSGP01_01_test05",
+   "recall_table": 0.9347826086956522,
+   "ref": 552,
+   "found": 516,
+   "missed": 36,
+   "false": 0
+  },
+  "median": {
+   "crop_id": "EFRGP01_01_test12",
+   "recall_table": 0.9789473684210527,
+   "ref": 475,
+   "found": 465,
+   "missed": 10,
+   "false": 0
+  },
+  "highest": {
+   "crop_id": "EFSGP01_00_test01",
+   "recall_table": 0.9969727547931383,
+   "ref": 991,
+   "found": 988,
+   "missed": 3,
+   "false": 1
+  }
+ },
+ "authors": {
+  "crop_id": "EFRGP01_00_test01",
+  "z": 100,
+  "points_in_crop": 1500,
+  "points_on_slice": 21,
+  "points_with_both_gt_ids_within_2_voxels": 21
+ }
+}

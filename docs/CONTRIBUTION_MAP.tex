@@ -1,89 +1,204 @@
 \documentclass[10pt,a4paper]{article}
-\usepackage[margin=2cm]{geometry}
+\usepackage[margin=1.7cm]{geometry}
 \usepackage{fontspec}
 \setmainfont{Latin Modern Roman}
-\usepackage{booktabs,longtable,array,enumitem}
+\usepackage{amsmath,booktabs,longtable,array,enumitem,graphicx,caption,multirow}
 \usepackage[hyphens]{url}
 \usepackage[colorlinks=true,linkcolor=black,urlcolor=blue]{hyperref}
-\setlist{itemsep=1pt,topsep=2pt}
-\setlength{\parskip}{3pt}\setlength{\parindent}{0pt}
-\title{\vspace{-1.2cm}\large\textbf{Contribution map: the problem, the other solutions, where this work contributes, what to improve}}
+\graphicspath{{../paper/figs/journal/}}
+\captionsetup{font=footnotesize,labelfont=bf,skip=3pt}
+\setlist{itemsep=0.5pt,topsep=1.5pt,leftmargin=1.3em}
+\setlength{\parskip}{2.5pt}\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{8pt}\setlength{\floatsep}{6pt}\setlength{\intextsep}{6pt}
+\newcommand{\D}{BA-TOS-D}
+\newcommand{\rg}{r_g}
+\title{\vspace{-1.3cm}\large\textbf{Contribution map: the problem, the other solutions, where this work contributes, what to improve}}
 \date{}\author{}
 \begin{document}
-\maketitle\vspace{-1.8cm}
+\maketitle\vspace{-2.0cm}
 
-F. V. Dias, 2026-12-15. Answer to the advisor's request: ``go back to the problem, see which other solutions exist, say where this work contributes and what to improve.'' Numbers come only from this repository (\path{results/}, \path{docs/}); the source of each number is given in brackets. Literature is cited by number (list at the end).
+F. V. Dias, 2026-12-19 (updated with the final results). Answer to the advisor's request: ``go back to the problem, see which
+other solutions exist, say where this work contributes and what to improve.'' Every number comes from this repository; the
+tables of record are \path{results/contribution_map/final_table.csv}, \path{results/synth_shapes/6cv3_by_condition.csv},
+\path{results/compare_6c_cellpose/REPORT.md} and \path{results/nocore/four_methods/tables.md}. Literature is cited by number.
 
-\section{The problem, restated}
+\section{The problem}
 
-The scientific goal is not a segmentation. It is a set of \textbf{per-particle measurements} taken from granular micro-CT: grain volume, shape (sphericity, elongation, orientation), the contact network, and the displacement and rotation of each grain between scans [1, 2, 3]. Segmentation is the \textbf{measuring instrument}, and its errors should be counted in the units of those measurements.
-
-In those units, an error costs more than ``one false negative'':
-
-\begin{itemize}
-\item a \textbf{merge} of two grains produces one object with roughly double the volume, a wrong shape and a wrong centroid. It also deletes their shared contact and gives the merged object the union of both contact sets. Tracking between scans then fails for both grains;
-\item a \textbf{split} creates a spurious grain, a spurious contact, and two half-volume entries in the size distribution;
-\item a \textbf{systematic boundary shift} of one voxel biases every volume. At our resolution this is about +10 \% (§2, Cellpose-SAM row), even when detection F1 is \textasciitilde{}1.0.
-\end{itemize}
-
-The instrument therefore has to be judged on detection (F1 at IoU 0.25/0.50/0.75), on shape and boundary errors per matched grain, and on contacts, in separate tables. This is the protocol used in this work (\path{results/cellpose/REPORT.md}).
+The goal is a set of \textbf{per-particle measurements} from granular micro-CT: grain volume and shape, the contact network, and
+each grain's motion between scans [1, 2, 3]. Segmentation is the measuring instrument, so its errors count in those units: a
+\textbf{merge} doubles a volume and deletes a contact, a \textbf{split} invents a grain and a contact, and a one-voxel
+\textbf{boundary shift} biases every volume by about 10\,\% at this resolution even when detection F1 is $\approx$\,1. We
+therefore report detection (F1 at IoU 0.50 / 0.75), boundary and volume error per matched grain, and contacts, separately.
 
 \section{Solution space}
 
-{\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.15}
-\begin{longtable}{>{\raggedright\arraybackslash}p{0.14\linewidth}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.30\linewidth}>{\raggedright\arraybackslash}p{0.32\linewidth}}\toprule
+{\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.1}
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.15\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}>{\raggedright\arraybackslash}p{0.30\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}}\toprule
 \textbf{family} & \textbf{how grains are separated} & \textbf{known failure} & \textbf{evidence} \\ \midrule\endhead
-\textbf{Threshold + EDT + watershed} (spam [4]; adaptive h-extrema [5]; the ``advanced watershed'' of the ANU group, as described in [11, 12]) & binarise, distance transform, one marker per EDT maximum after h-suppression or a radius rule, then watershed & \textbf{marker generation}: over/under-splitting of elongated or very unequal grains; h and radii are voxel constants set by hand; depends on the binarisation & [5] adapts h locally because one global h fails. Ours: h-maxima WS with h = 0.5 r on crop04 gives F1@0.50 0.840 (39 splits, contact recall 0.736) [\path{docs/EXPERIMENT_LOG.md}, 2026-12-09] \\ \midrule
-\textbf{Post-watershed correction} (random-forest merge decisions [6]; level-set refinement [7]) & over-segment, then merge or refine boundaries & needs training labels [6] or extra parameters [7]; corrects the marker problem after the fact & as reported in [6, 7] \\ \midrule
-\textbf{Supervised 3D networks} (ParticleSeg3D [8]) & nnU-Net predicts border + core; instances from cores; inputs rescaled to a normalised particle size & needs a GPU, annotated training volumes and retraining for new materials and resolutions & as reported in [8]; not yet run here \\ \midrule
-\textbf{Promptable / foundation models} (Cellpose-SAM [9, 10]; ReplaySAM [11]; SAM in the Self-Validated Learning study [12]; ImageGrains 2.0 [13]; EM3M [14]) & learned flows (Cellpose), or SAM/SAM2 [15] prompted at \textbf{EDT maxima} (ReplaySAM, training-free) & ReplaySAM: Dice 0.942 / 0.933 on quartz / iron ore, but 0.803 on a synthetic pack where expert watershed gets 0.971; small particles Dice 0.46; thresholds in voxels; 24–41 GPU-hours per volume [11]. SAM matches 74 \% of small particles vs 89 \% for advanced watershed, which runs on CPU and is 10× faster [12]. The Cellpose size model fails under large size diversity and needs fine-tuning [13, 14] & \textbf{Ours, Cellpose-SAM, fixed default config, 52 held-out crops of 6 specimens:} crop-macro F1@0.50 0.998 ± 0.004, pooled FN 1 of 8,614 grains, 30 s/crop on GPU; \textasciitilde{}1-voxel dilation (volume +9.8 \%); no micro-CT in its training list [\path{results/cellpose/REPORT.md}] \\ \midrule
-\textbf{Hierarchical morphology} (this work) & BA-TOS [16]: Tree-of-Shapes [17, 18] minima as markers + distance watershed. BA-TOS-SF: the same with scale-free constants. 6b: intensity ToS shapes as the objects. 6c: the distance hierarchy as the object & BA-TOS: voxel constants, collapse on new specimens. 6b: intensity contrast does not separate touching grains & BA-TOS frozen 0.538 $\rightarrow$ SF 0.912 on the held-out set. 6b: only 279 / 2,808 grains (10 \%) are a ToS shape at IoU $\geq$ 0.5, and 87 \% of contacts have no grey-level neck. 6c on crop04: 0.958, oracle 1.000 (§4) \\ \bottomrule
+Threshold + EDT + watershed [4, 5, 11, 12] & one marker per EDT maximum after h-suppression or a radius rule & over/under-splitting of elongated or unequal grains; h and radii in voxels & [5] adapts h locally; ours: h-maxima WS 0.840 on crop04 \\ \midrule
+Post-watershed correction [6, 7] & over-segment, then merge or refine & needs training labels [6] or extra parameters [7] & as reported \\ \midrule
+Supervised 3D networks [8] & nnU-Net border + core & GPU, annotated volumes, retraining per material & as reported; not run here \\ \midrule
+Promptable / foundation models [9--15] & learned flows (Cellpose), or SAM 2 prompted at EDT maxima (ReplaySAM) & ReplaySAM: Dice 0.46 on small particles, 24--41 GPU-h per volume [11]; SAM matches 74\,\% of small particles vs 89\,\% for watershed [12]; the Cellpose size model fails under large size diversity and needs fine-tuning [14] & Cellpose-SAM, default config, 52 held-out crops: pooled F1@0.50 0.998, uniform +0.58-voxel boundary offset, 1.3\,\% of grains within $\pm$5\,\% volume (§4) \\ \midrule
+Hierarchical morphology (this work) & BA-TOS [16] and BA-TOS-SF: Tree-of-Shapes [17, 18] dark minima (the grains' dark cores) as markers. \D: shape-based selection of EDT max-tree nodes & BA-TOS-SF needs the dark cores: without them 86\,\% of the grains end in merges (§6) & BA-TOS-SF 0.907 $\rightarrow$ \D{} 0.9997 pooled F1@0.50 on 52 held-out crops (§4) \\ \bottomrule
 \end{longtable}}
+\addtocounter{table}{-1}
+\vspace{-6pt}
+Every family, the training-free foundation-model pipelines included [11], makes its markers or prompts from \textbf{EDT maxima
+with a radius or h rule in voxels}; and the strongest detector (Cellpose-SAM) is not the most accurate instrument, because of
+its boundary offset. Open gaps named by the literature: small particles, voxel constants, GPU cost, contacts [3, 8, 11, 12].
 
-Two observations come out of the table. First, every family, including the training-free foundation-model pipelines [11], still makes its markers or prompts from \textbf{EDT maxima with a radius or h suppression} in voxels. Second, the strongest detector we measured (Cellpose-SAM) is not the strongest \textbf{instrument}: its boundary bias moves every volume by about 10 \%.
+\section{Thesis and method}
 
-\section{Open gaps named by the literature itself}
+\textbf{Thesis.} The separation of touching grains should be decided by \textbf{shape, not brightness}. \D{} (6c-v3) selects
+grains as nodes of the max-tree of the Euclidean distance transform (EDT) of a plain foreground mask, with rules in units of one
+GT-free grain radius $\rg$. It replaces the brightness-based marker selection of BA-TOS and BA-TOS-SF, whose markers are the dark
+cores inside grains.
+
+\begin{itemize}
+\item \textbf{Scale:} $\rg$ = argmax of the pattern spectrum of the specimen foreground (no GT; $\rg$ / GT inscribed radius 0.94--0.98 on all six specimens). $V_g = \tfrac43\pi\rg^3$.
+\item \textbf{Mask:} Otsu on the raw grey levels inside the specimen (convex hull of the foreground, minus the latex membrane), fill holes. No background subtraction, no closing.
+\item \textbf{Selection on the EDT max-tree:} a branch is a candidate core if it rises $\geq 0.1\,\rg$ above its merge node ($\alpha$) and holds $\leq 8\,V_g$ ($\beta$). At a merge node with two candidates, nothing below it is split if the node's digital solidity is $\geq 0.93$ ($s$): a convex node is one grain (§5). Selected cores flood the EDT inside the mask; instances $< 0.1\,V_g$ are dropped.
+\item \textbf{Path:} BA-TOS-SF (dark-core markers) $\rightarrow$ 6c-v2 (same mask, EDT max-tree selection; pooled F1@0.50 0.907 $\rightarrow$ 0.9995) $\rightarrow$ \D{} (raw-grey mask, no background subtraction; crop-macro mIoU 0.914 $\rightarrow$ 0.948). The selector was fixed on the 12 dev crops and synthetic packs; the mask change was accepted by a rule stated before the run (no detection loss on dev and test).
+\end{itemize}
+
+\section{Results on 52 held-out crops of six specimens}
+
+\begin{table}[h]\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Pooled over the 52 test crops (8,614 valid GT grains); evaluate\_v2 no-marker, matching at IoU 0.50. Grain-level rows over matched grains, evaluation domain. Contacts vs GT 6-adjacency of valid grain pairs. Core-free: §6.}\label{tab:final}
+\begin{tabular}{lccc}\toprule
+ & BA-TOS-SF & \textbf{\D{} (6c-v3)} & Cellpose-SAM \\ \midrule
+TP / FP / FN & 7437 / 354 / 1177 & 8613 / 4 / 1 & 8613 / 32 / 1 \\
+F1@0.50 / F1@0.75 & 0.907 / 0.875 & \textbf{0.9997 / 0.999} & 0.998 / 0.997 \\
+mIoU (matched grains) & 0.908 & \textbf{0.951} & 0.898 \\
+median signed surface distance [voxel] & +0.02 & $-$0.02 & +0.58 \\
+grains within $\pm$5\,\% of GT volume & 50.0\,\% & \textbf{91.8\,\%} & 1.3\,\% \\
+contacts P / R & 0.930 / 0.801 & \textbf{0.995} / 0.975 & 0.962 / \textbf{0.998} \\
+F1@0.50 on core-free crops & 0.185 & \textbf{0.9997} & 0.998 \\
+hardware, median time per 200$^3$ crop & CPU, 397 s & CPU, 81 s (scale 21 s) & GPU (RTX 5060), 30 s \\
+parameters & 93 constants (43 scaled by $\rg$) & 6, in units of $\rg$ or none & 304.6 M learned weights \\ \bottomrule
+\end{tabular}\end{table}
+
+\D{} matches Cellpose-SAM on detection and is the more accurate instrument: its boundaries are centred on GT ($-0.02$ voxel vs
+$+0.58$), 91.8\,\% of its grains are within 5\,\% of the GT volume (Cellpose-SAM 1.3\,\%, BA-TOS-SF 50.0\,\%), and its per-grain
+IoU is higher on 94.4\,\% of the grains (Fig.~\ref{fig:res}). Cellpose-SAM keeps the best contact recall (§7) and runs faster, on
+a GPU. \D{} runs on a CPU, without training, with six constants.
+
+\begin{figure}[h]\centering
+\includegraphics[height=5.6cm]{cmap_iou_scatter_6cv3.png}\hfill
+\includegraphics[height=5.3cm]{cmap_volume_ratio_6cv3.png}
+\caption{Left: per-grain IoU, \D{} vs Cellpose-SAM, 8,613 grains matched by both (inset: difference). Right: predicted / GT
+volume per matched grain. Same design as \texttt{results/compare\_6c\_cellpose/} (drawn there for 6c-v2), redrawn for \D{} by
+\texttt{scripts/contribution\_map\_figures.py}.}\label{fig:res}
+\end{figure}
+
+\section{Synthetic shapes: what the EDT can and cannot tell apart}
+
+\begin{table}[h]\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Synthetic packs ($128^3$, 5 seeds per condition, blur $\sigma$ = 1, 3\,\% noise), F1@0.50 mean over packs, rendered with / without a
+dark core. Valid GT per rendering. First 6c = the max-tree method before the selector fix (volume selector). The pair and ellipsoid
+packs were design data for the \D{} selector; spheres and bimodal packs were not. \D{}: no over-segmented grain in any condition;
+2 merges of 240 at $w/r$ = 0.8.}\label{tab:synth}
+\begin{tabular}{lccccc}\toprule
+condition & valid GT & \textbf{\D} & first 6c & BA-TOS-SF & Cellpose-SAM \\ \midrule
+spheres $r$ = 10 & 788 & \textbf{1.000 / 1.000} & 0.991 / 0.989 & 0.181 / 0.000 & 1.000 / 1.000 \\
+ellipsoids $a/b$ = 1.0 & 795 & \textbf{1.000 / 1.000} & 0.794 / 0.987 & 0.037 / 0.000 & 1.000 / 1.000 \\
+\quad 1.3 & 782 & \textbf{1.000 / 1.000} & 0.997 / 0.802 & 0.626 / 0.310 & 1.000 / 1.000 \\
+\quad 1.6 & 786 & \textbf{1.000 / 1.000} & 0.994 / 0.998 & 0.628 / 0.075 & 1.000 / 1.000 \\
+\quad 2.0 & 751 & \textbf{1.000 / 1.000} & 0.999 / 1.000 & 0.640 / 0.410 & 1.000 / 1.000 \\
+\quad 2.5 & 706 & \textbf{1.000 / 1.000} & 1.000 / 1.000 & 0.107 / 0.118 & 1.000 / 1.000 \\
+bimodal $r$ = 7 / 14 & 1469 & \textbf{1.000 / 1.000} & 0.138 / 0.089 & 0.265 / 0.001 & 1.000 / 1.000 \\
+pairs, neck $w/r$ = 0.2 & 240 & \textbf{1.000 / 1.000} & 1.000 / 1.000 & 0.000 / 0.000 & 1.000 / 1.000 \\
+\quad 0.4 & 240 & \textbf{1.000 / 1.000} & 1.000 / 1.000 & 0.000 / 0.000 & 1.000 / 1.000 \\
+\quad 0.6 & 240 & \textbf{1.000 / 1.000} & 0.000 / 0.000 & 0.000 / 0.000 & 1.000 / 1.000 \\
+\quad 0.8 & 240 & \textbf{0.994 / 0.994} & 0.000 / 0.000 & 0.000 / 0.000 & 1.000 / 1.000 \\
+\bottomrule
+\end{tabular}\end{table}
+
+\D{} separates every condition, including the wide necks ($w/r$ = 0.6) where the first 6c merged every pair and both
+populations of the bimodal packs; BA-TOS-SF fails without dark cores and stops on all pair packs (its matched-count
+fallback finds too few markers). Cellpose-SAM scores 1.000 everywhere: these renderings are easy for it.
+
+\textbf{EDT ambiguity.} A sphere pair joined by a neck of radius $0.8\,r$ and the waist of a 2.5:1 ellipsoid have the same EDT
+depth relative to the grain radius: the pair's smaller branch rises 0.105--0.15\,$\rg$ above the neck, the ellipsoid's waist
+branch 0.10--0.29\,$\rg$. No height threshold separates them: at $\alpha = 0.13$, 27 of 109 ellipsoid grains are still split; at
+$\alpha = 0.14$, 18 pair spheres already lose their branch. \textbf{Convexity resolves it.} The digital solidity of the merge
+node (voxels / lattice points in its convex hull) is $\leq 0.81$ for every pair neck (911 nodes) and every contact (3,793
+synthetic, 2,158 real), and $\geq 0.95$ for every waist that split an ellipsoid: a \textbf{gap of 0.14}. $s = 0.93$ sits in the
+middle of the passing window 0.90--0.95. On real crops no contact exceeds 0.76, so the rule never fires there (0 of 6,039 tested merge
+nodes with the same selector on test).
+
+\section{Error analysis and dark-core ablation}
+
+\begin{minipage}[t]{0.63\linewidth}\vspace{0pt}
+{\footnotesize\setlength{\tabcolsep}{3pt}
+\captionof{table}{Every error on the 52 test crops, inspected one by one (\texttt{results/compare\_6c\_cellpose/REPORT.md} for
+6c-v2 and Cellpose-SAM: 42 errors; \texttt{results/edt\_shapes/6C\_V3.md} for \D).}
+\begin{tabular}{llccccccc}\toprule
+method & & face frag. & merge & split & true miss & GT doubt. & membr. & total \\ \midrule
+6c-v2 & FN & -- & 2 & -- & 0 & 1 & -- & 3 \\
+ & FP & 0 & 0 & 0 & -- & 2 & 4 & 6 \\
+Cellpose-SAM & FN & -- & 0 & -- & 0 & 1 & -- & 1 \\
+ & FP & 19 & 0 & 2 & -- & 3 & 8 & 32 \\ \midrule
+\D & FN & -- & 0 & -- & 0 & 1 & -- & 1 \\
+ & FP & 0 & 0 & 0 & -- & 3 & 1$^\ast$ & 4 \\ \bottomrule
+\end{tabular}\\[2pt]
+$^\ast$ the same object as a 6c-v2 membrane FP, now with $<$ 50\,\% membrane voxels.}
+
+\vspace{4pt}
+\textbf{Zero true misses} for every method. The one FN of each method is the same GT grain: 36,112 voxels ($\approx$\,2.5\,$V_g$)
+that the image shows as two touching spheres with a visible neck (right). All three methods split it at the neck into halves of
+IoU 0.47--0.48. Of the two other \D{} FPs, one is a grain cap at a crop face that GT leaves unlabelled, one a face sliver. Cellpose-SAM's FPs are mostly face
+fragments (16--391 voxels), a side effect of its outward offset on face slivers.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.34\linewidth}\vspace{0pt}\centering
+\includegraphics[width=\linewidth,trim=0 18 0 82,clip]{cmap_gt261_two_spheres.png}
+\captionof{figure}{GT grain 261 (EORGP01\_00\_test01): two spheres labelled as one grain. Columns GT / 6c-v2 / Cellpose-SAM;
+\D{} gives the same two halves.}
+\end{minipage}
+
+\vspace{4pt}
+\textbf{Dark-core ablation.} The grains contain dark cores, and BA-TOS markers are Tree-of-Shapes dark minima. We filled every
+enclosed dark core ($<0.1\,V_g$) of the 64 crops with its shell's grey level, without touching GT. Pooled test F1@0.50:
+\textbf{BA-TOS-SF 0.907 $\rightarrow$ 0.185} (96\,\% of its FNs become merges: without cores it has no markers), while \D{}
+(0.9997 $\rightarrow$ 0.9997, identical TP/FP/FN, per-crop $\Delta$F1 = 0 on 64/64) and Cellpose-SAM (0.998 $\rightarrow$
+0.998) are unchanged. BA-TOS-SF measured the cores, not the grains; shape-based selection does not depend on them.
+
+\section{Limitations}
+
+\begin{itemize}
+\item \textbf{Face merges in isolated crops.} A grain cut by the crop face gets a thin EDT ridge and can be absorbed by its
+neighbour (test GT volume fraction in face merges 0.093, Cellpose-SAM 0.024). Re-running the 6c-v2 selector (the same as \D's) with a 20-voxel halo
+of real data removes 98\,\% of them (dev: 450 $\rightarrow$ 10 instances, TP unchanged with tile ownership). This is a crop
+effect that full-volume tiling removes, not a selector property; on test it was not run.
+\item \textbf{Broad size distributions.} One scale $\rg$ serves both populations of the synthetic bimodal packs (radii 7 and 14
+voxels: F1 1.000, the first 6c 0.09--0.14; Table~\ref{tab:synth}), but no real specimen with a broad or bimodal size distribution has
+been tested yet.
+\item \textbf{Small contacts through blurred rims.} Contact recall is 0.975 (6c-v2 0.989). The 450 contacts lost against 6c-v2 are
+small (median 19 contact faces vs 110) and in 92\,\% of them the GT contact is at or below the Otsu level: the grains touch
+through a partial-volume rim, and \D{}, with its boundary on GT, leaves the gap. A tolerance in the contact definition does not
+recover them for free:
+\end{itemize}
+\vspace{-2pt}
+{\centering\footnotesize\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lccc}\toprule
+contact definition (52 test crops, 28,941 GT contacts) & \D{} P / R & false contacts & lost contacts recovered \\ \midrule
+6-adjacency (used above) & 0.995 / 0.975 & 130 & -- \\
+one background voxel allowed between the instances & 0.986 / 0.989 & 400 & 297 / 450 \\
+26-adjacency & 0.987 / 0.985 & 369 & 205 / 450 \\ \bottomrule
+\end{tabular}\par}
+
+\section{Next}
 
 \begin{enumerate}
-\item \textbf{Small particles and low resolution.} ReplaySAM reports Dice 0.46 on small particles [11], and SAM matches 74 \% of small particles against 89 \% for watershed [12]. Every method degrades when a grain is a few voxels wide.
-\item \textbf{Marker and prompt generation.} The same step (EDT maxima + suppression) feeds the watershed [4, 5] and the SAM prompts [11]. Its errors propagate to every downstream model.
-\item \textbf{Voxel constants and dependence on binarisation.} h values, radii, minimum sizes and prompt thresholds are given in voxels [5, 11], so they must be re-set whenever resolution or material changes. EDT-based methods inherit every error of the threshold.
-\item \textbf{GPU cost.} 24–41 GPU-hours per volume for ReplaySAM [11]. ParticleSeg3D needs a GPU for training and inference [8]. [12] argues for CPU methods for this reason.
-\item \textbf{Contacts and label-free validation.} Contacts are measured after segmentation and depend on it [3]. Without ground truth, no method gives a per-grain confidence that would tell the user which grains to trust.
+\item \textbf{Resolution sweep:} downsample to $\rg$ = 8 \ldots{} 3 voxels and find where each method breaks (small-particle gap).
+\item \textbf{Broad size distributions on real data:} the synthetic bimodal packs pass; find real scans with a wide size range.
+\item \textbf{Full volume:} tiled \D{} with halo and core ownership (removes the face merges), then contacts against the authors'
+ContactPoint files and grain tracking between scans 00 and 01.
 \end{enumerate}
-
-\section{Where this work contributes}
-
-\begin{enumerate}
-\item \textbf{Scale-free marker generation without voxel constants (BA-TOS-SF).} All lengths, volumes and counts follow from one GT-free scale, r\_granulo (argmax of the pattern spectrum of the specimen foreground). r\_granulo / GT inscribed radius is 0.94–0.98 on all six specimens (Pearson 0.998, n = 52), against 0.46–0.95 for the previous estimator. On synthetic rescalings (factors 0.7 / 1 / 1.4 / 2) F1@0.50 is 0.975 / 0.989 / 0.995 / 0.938; the fixed-constant version gets 0.999 / 0.976 / 0.750 / 0.239 [\path{results/v3_scale_test}, \path{results/test_v3/REPORT.md}]. The markers are not tied to the watershed, so SF can also serve as a \textbf{prompt generator} for SAM2 / ReplaySAM (gap 2).
-\item \textbf{Root-cause diagnosis of a published method, with pre-registered external validation.} BA-TOS's failure on crop05 (F1 0.012) is a flattening artefact: the offset is taken over exterior-air zero plateaux. A one-line, GT-free fix restores 0.992 / 0.913 and leaves crop04 unchanged [\path{docs/CROP05_ROOT_CAUSE.md}]. After the design was frozen, SF was run once on 52 never-seen crops of 6 specimens: crop-macro F1@0.50 \textbf{0.538 $\rightarrow$ 0.912}, external specimens 0.435 $\rightarrow$ 0.890, pooled 0.700 $\rightarrow$ 0.921, no crash and the gate never fires [\path{results/test_v3/REPORT.md}].
-\item \textbf{An audit of 96 constants.} One-at-a-time sensitivity of all 96 method parameters on 12 crops: 25 are influential, and 2 perturbations break the pipeline [\path{results/sensitivity/FULL_RANKING.md}]. This is the evidence behind gap 3, measured on our own method.
-\item \textbf{An honest benchmark against Cellpose-SAM.} Cellpose-SAM is better at detection: 0.998 vs 0.896 test crop-macro (no-marker mode). It is also better on contacts (recall 0.998 vs 0.801) and under noise ($\geq$ 0.977 on three robustness crops, while SF falls to 0.127 at 5 \% noise on crop04). We report this. We also show that the ranking depends on protocol: in strict mode, where face-truncated grains count, pooled F1 is 0.586 vs 0.776. Cellpose-SAM carries a systematic \textasciitilde{}1-voxel dilation (volume +9.8 \%, HD95 1.08), and SF has heavier tails (HD95 6.5). SF runs on CPU with no training (397 s/crop; Cellpose-SAM takes 30 s on GPU) [\path{results/cellpose/REPORT.md}].
-\item \textbf{Proof that intensity hierarchies cannot partition contacts (6b).} On the 12 dev crops, with three flattenings, no tuned parameter and oracle access: only 279 / 2,808 grains (10 \%) exist as a ToS shape at IoU $\geq$ 0.5, none at 0.75. 87 \% of contacts have no grey-level neck, and ToS contact recall is $\leq$ 0.006. A contact is as bright as the texture inside a grain [\path{docs/TOS_SHAPES.md}]. This is a negative result, and it shows that the ToS belongs in marker selection, not in the partition.
-\item \textbf{The distance hierarchy as the object (6c).} A hierarchy built on the distance transform gives instances, the contact surfaces (from the lowest common ancestor) and a per-node persistence. That persistence can serve as a per-grain confidence (gap 5). The oracle ceiling is 1.000 (contacts P 0.984 / R 0.998). The GT-free method gets \textbf{0.958} on crop04 (0 FP, 22 FN, mIoU 0.932, contacts P 0.981 / R 0.905). The h-maxima watershed gets 0.840 and SF gets 0.980 on the same crop. \emph{Single crop; not yet aggregated} [\path{docs/EXPERIMENT_LOG.md}, 2026-12-09].
-\item \textbf{CPU only, no training,} for every method above.
-\end{enumerate}
-
-\section{What to improve (in order)}
-
-\begin{enumerate}
-\item \textbf{Finish 6c.} Run it on all 12 dev crops and on the ×2 synthetic scale, then freeze it and run it once on \textbf{test set 2}, which has not been seen yet. The 22 FN on crop04 come from the face rule; that is the first item to fix on dev.
-\item \textbf{Resolution sweep.} Downsample to r = 8, 6, 5, 4, 3 voxels and compare Cellpose-SAM, SF and 6c (gap 1). SF already falls to 0.662 at 0.5× on crop04, and Cellpose-SAM stays $\geq$ 0.98. The open question is where each method breaks.
-\item \textbf{Data with internal structure.} Iron ore, the ANU / Biomedisa synthetic packs [11, 12] and the synthetic pack generator of [19]. On these, intensity is not a proxy for ``inside a grain''.
-\item \textbf{Add ReplaySAM [11] and ParticleSeg3D [8] as baselines,} with the same evaluator and the same three tables. Also run ReplaySAM with SF markers as prompts.
-\item \textbf{Contacts on full volumes} against the authors' ContactPoint files. On crops these files are a strict subset of GT 6-adjacency (recall 1.000, precision 0.62–0.67).
-\item \textbf{Noise robustness of SF.} The mechanism is known (ToS marker collapse, 396 $\rightarrow$ 5 markers) but not yet fixed.
-\item \textbf{Topological guarantees} for the distance-hierarchy partition (well-composedness, one component per grain, contact-surface consistency), with the coauthors.
-\item \textbf{Grain tracking from scan 00 to scan 01.} This is the measurement the segmentation is for (§1).
-\end{enumerate}
-
-\section{Thesis statement for the journal version}
-
-Per-particle measurement from granular micro-CT is limited less by detection, which learned models such as Cellpose-SAM now nearly saturate, than by how the separation between touching grains is decided: the marker or prompt step. That step is shared by watershed and foundation-model pipelines, and in both it rests on voxel constants and has no notion of contact. We show that intensity hierarchies cannot supply this separation (87 \% of contacts have no grey-level neck). We also show that the remaining failures of a published hierarchical method came from a diagnosable artefact and from voxel constants. Replacing them with a single GT-free scale raises held-out F1@0.50 from 0.54 to 0.91 on six specimens, on CPU and without training. Finally, we formulate segmentation as the selection of nodes in a \textbf{distance hierarchy}. A single structure then yields the instances, their contact surfaces and a per-grain confidence, with an oracle ceiling of 1.000 and 0.958 GT-free on a first crop. These outputs can be used directly or as prompts for foundation models.
 
 \section*{References}
-
-\begin{enumerate}
+{\footnotesize\sloppy
+\begin{enumerate}[itemsep=0pt]
 \item G. Pinzón, E. Andò, A. Tengattini, G. Viggiani, ``X-ray tomography analysis of particle morphology influence on granular deformation processes,'' \emph{Open Geomechanics}, vol. 6, p. A2, 2025.
 \item G. Pinzón, E. Andò, A. Tengattini, G. Viggiani, ``4D image data and experimental results for granular deformation processes,'' Zenodo record 8014905, 2023.
 \item M. Wiebicke, E. Andò, I. Herle, G. Viggiani, ``On the metrology of interparticle contacts in sand from x-ray tomography images,'' \emph{Meas. Sci. Technol.}, vol. 28, no. 12, 124007, 2017.
@@ -92,16 +207,15 @@ Per-particle measurement from granular micro-CT is limited less by detection, wh
 \item A. Alshembari, M. Kronenberger, S. Burgmann, K. Schladitz, W. Breit, ``Separation of sand and gravel particles in volume images using a random forest,'' \emph{Materials Today Communications}, vol. 41, 110957, 2024.
 \item T. Wang, W. Fei, K. A. Ehinger, T. W. Drummond, G. A. Narsilio, ``Improved level set method for particle reconstruction from X-ray computed tomography images,'' \emph{Powder Technology}, vol. 455, 120743, 2025.
 \item K. Gotkowski, S. Gupta, J. R. A. Godinho, C. G. S. Tochtrop, K. H. Maier-Hein, F. Isensee, ``ParticleSeg3D: A scalable out-of-the-box deep learning segmentation solution for individual particle characterization from micro CT images in mineral processing and recycling,'' \emph{Powder Technology}, vol. 434, 119286, 2024.
-\item M. Pachitariu, M. Rariden, C. Stringer, ``Cellpose-SAM: superhuman generalization for cellular segmentation,'' bioRxiv, doi:10.1101/2025.04.28.651001, 2025.
+\item M. Pachitariu, M. Rariden, C. Stringer, ``Cellpose-SAM: superhuman generalization for cellular segmentation,'' bioRxiv, \url{https://doi.org/10.1101/2025.04.28.651001}, 2025.
 \item C. Stringer, T. Wang, M. Michaelos, M. Pachitariu, ``Cellpose: a generalist algorithm for cellular segmentation,'' \emph{Nature Methods}, vol. 18, pp. 100–106, 2021.
 \item B. Wang, Y. Zhang, P. D. Lösel, A. Kingston, M. Knackstedt, ``ReplaySAM: Zero-shot 3D particle-pack segmentation with SAM 2,'' arXiv:2611.30016, 2026.
 \item P. D. Lösel, A. Barron, Y. Zhang, M. Fabian, B. Young, N. Francois, A. M. Kingston, ``Self-Validated Learning for particle separation: A correctness-based self-training framework without human labels,'' arXiv:2508.16224, 2025.
-\item D. Mair, G. Witz, A. Do Prado, P. Garefalakis, A. Wild, F. Ville, B. Schuster, M. Horn, J. Österle, S. C. Fabbri, C. Litty, S. Achleitner, S. Leistner, C. Hiller, F. Schlunegger, ``ImageGrains 2.0: Improved precision and generalization for grain segmentation,'' \emph{Earth Surface Dynamics}, vol. 14, no. 4, pp. 527–551, 2026, doi:10.5194/esurf-14-527-2026 (preprint egusphere-2025-6346).
+\item D. Mair, G. Witz, A. Do Prado, P. Garefalakis, A. Wild, F. Ville, B. Schuster, M. Horn, J. Österle, S. C. Fabbri, C. Litty, S. Achleitner, S. Leistner, C. Hiller, F. Schlunegger, ``ImageGrains 2.0: Improved precision and generalization for grain segmentation,'' \emph{Earth Surface Dynamics}, vol. 14, no. 4, pp. 527–551, 2026, doi:10.5194/esurf-14-527-2026.
 \item N. Wang, Z. Xia, Y. Li, S. Zhang, S. Tang, Z. Fan, X. Fang, H. Tao, G. Ke, Y. Hong, ``EM3M: An electron micrograph dataset for microstructural segmentation and generation,'' arXiv:2508.16239, 2025 (accepted at ECCV 2026).
 \item N. Ravi et al., ``SAM 2: Segment anything in images and videos,'' arXiv:2408.00714, 2024.
 \item F. V. Dias, Z. K. G. Patrocínio Jr., N. Passat, Y. Kenmochi, S. J. F. Guimarães, ``BA-TOS: Boundary-Aware Tree-of-Shapes Markers for 3D Grain Instance Segmentation in Micro-CT,'' SIBGRAPI 2026 (accepted).
 \item C. Ballester, V. Caselles, P. Monasse, ``The tree of shapes of an image,'' \emph{ESAIM: COCV}, vol. 9, pp. 1–18, 2003.
 \item B. Perret, G. Chierchia, J. Cousty, S. J. F. Guimarães, Y. Kenmochi, L. Najman, ``Higra: Hierarchical graph analysis,'' \emph{SoftwareX}, vol. 10, 100335, 2019.
-\item B. Wang, A. M. Kingston, P. D. Lösel, W. Creemers, ``Synthetic particle pack generation for augmentation and testing in geological tomographic segmentation,'' \emph{Tomography of Materials and Structures}, vol. 9, 100072, 2025.
-\end{enumerate}
+\end{enumerate}}
 \end{document}

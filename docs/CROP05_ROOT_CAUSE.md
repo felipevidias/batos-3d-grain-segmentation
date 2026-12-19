@@ -2,7 +2,7 @@
 
 Date 2026-11-06. Crops: EFRGP01_00_crop04, EFRGP01_00_crop05, EFRGP01_01_crop05 only. Frozen code untouched; GT used
 for evaluation only. Every stage peaked ≤ 3.36 GB, run in sequence (< 6 GB budget). Log:
-`C:\BA_TOS_DATA\runs\rootcause_fix.log`. Code (commit 1f4b84b): `src/batos_v2/flatten_fixed.py`,
+`C:\BA_TOS_DATA\runs\rootcause_fix.log`. Code (commit e2b80f2): `src/batos_v2/flatten_fixed.py`,
 `src/batos_v2/flatten_fix_run.py`, `src/batos_v2/extinction_selector.py` (variant `volume_nms`). Tables:
 `results/flatten_fix/summary.csv`, `results/extinction/summary.csv`; rows in `results/all_runs.csv`
 (`phase5_flatten_fix_{A,B}/*`, `extinction_volume_nms_r{7,10,13}`). Runs: `C:\BA_TOS_DATA\runs\flatten_fix\{A,B}\<crop>`.
