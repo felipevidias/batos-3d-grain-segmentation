@@ -17,9 +17,11 @@
 
 \title{\textbf{Shape-based grain selection on the distance max-tree:\\ 3D grain instance segmentation in micro-CT}\\[4pt]
 \large Technical report, December 2026}
-\author{Felipe Vilhena Dias\\[2pt]
-\small Advisor: Silvio Jamil F. Guimarães\\
-\small Collaborators: Yukiko Kenmochi, Nicolas Passat, Zenilton K. G. Patrocínio Jr.}
+\author{Felipe Vilhena Dias$^{1}$, Silvio Jamil F. Guimarães$^{1}$, Yukiko Kenmochi$^{2}$, Nicolas Passat$^{3}$,\\
+Zenilton K. G. Patrocínio Jr.$^{1}$\\[6pt]
+\small $^{1}$IMScience, Pontifícia Universidade Católica de Minas Gerais (PUC Minas), Belo Horizonte, MG, Brazil\\
+\small $^{2}$GREYC, UMR CNRS 6072, Université de Caen Normandie, Caen, France\\
+\small $^{3}$CReSTIC, Université de Reims Champagne-Ardenne, Reims, France}
 \date{19 December 2026}
 
 \begin{document}
@@ -153,8 +155,10 @@ Unless a table says \emph{crop-macro} (mean over crops), all numbers are pooled 
 \paragraph{Freeze discipline.} Each evaluated method version is a git tag. Its configuration file records the commit and the
 SHA-256 of every source file; the run driver refuses to start if a checksum differs. Frozen runs execute from a separate
 worktree checked out at the tag. Every run appends one row to \texttt{results/all\_runs.csv}: command, time, commit, environment,
-parameters, inputs, outputs and metrics (Appendix~\ref{app:tags}). The test crops were run once per frozen version, after the
-freeze.
+parameters, inputs, outputs and metrics. The test crops were run once per frozen version, after the
+freeze. All runs, configurations and frozen versions are in the repository
+(\href{https://github.com/felipevidias/batos-3d-grain-segmentation}{github.com/felipevidias/batos-3d-grain-segmentation}, branch \texttt{journal-extension}); the final method is tag
+\texttt{batos-6c-v3}.
 
 %=====================================================================
 \section{Diagnosis of BA-TOS}
@@ -770,30 +774,5 @@ membrane opening & $\rg/2$ & mask & opening radius in the band between hull and 
 
 Fixed choices that are not parameters: Otsu thresholds; 6-adjacency for the tree, the watershed and contacts; the 1st--99th
 percentile rescaling; the pattern-spectrum radii 2--40.
-
-\section{Tags, commits and per-crop results}\label{app:tags}
-
-\begin{table}[H]\centering\footnotesize
-\caption{Frozen versions in the repository (branch \texttt{journal-extension}). Configurations are in \texttt{configs/}. The
-internal labels appear only in this table.}
-\begin{tabular}{lllll}\toprule
-name in this report & internal label & tag & commit & date \\\midrule
-BA-TOS, SIBGRAPI pipeline & \texttt{batos-paper-v2} & \texttt{batos-paper-v2-frozen} & 8ac48cf & 2026-11-04 \\
-BA-TOS, background-offset fix & \texttt{fixflat} & \texttt{batos-paper-v2-fixflat} & 10663bd & 2026-11-06 \\
-BA-TOS (evaluated here) & \texttt{v3}, BA-TOS-SF & \texttt{batos-paper-v3-scalefree} & 2350a4b & 2026-11-08 \\
-test-crop rule (\texttt{data/metadata/crops\_test.json}) & Phase 1f & -- & c06b724 & 2026-11-06 \\
-\DT, first selector & \texttt{6c} & -- & 6a31908 & 2026-12-17 \\
-\DT, intermediate & \texttt{6c-v2} & \texttt{batos-6c-v2} & c7bf4a1 & 2026-12-18 \\
-\DT, final & \texttt{6c-v3}, BA-TOS-D & \texttt{batos-6c-v3} & 819057d & 2026-12-18 \\
-Cellpose-SAM, default settings & \texttt{cpsam\_v2} & -- & -- & -- \\\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
-\item per-run results: \texttt{results/all\_runs.csv};
-\item report tables and figure data: \texttt{results/report/} (written by \texttt{scripts/report\_figs/});
-\item per-crop test scores, original and core-free: \texttt{results/nocore/four\_methods/per\_crop.csv};
-\item synthetic per-pack scores: \texttt{results/synth\_shapes/per\_pack.csv}.
-\end{itemize}
 
 \end{document}
