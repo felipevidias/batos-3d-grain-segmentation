@@ -93,7 +93,30 @@ volume per matched grain. Same design as \texttt{results/compare\_6c\_cellpose/}
 
 \section{Synthetic shapes: what the EDT can and cannot tell apart}
 
-%SYNTH_TABLE%
+\begin{table}[h]\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Synthetic packs ($128^3$, 5 seeds per condition, blur $\sigma$ = 1, 3\,\% noise), F1@0.50 mean over packs, rendered with / without a
+dark core. Valid GT per rendering. First 6c = the max-tree method before the selector fix (volume selector). The pair and ellipsoid
+packs were design data for the \D{} selector; spheres and bimodal packs were not. \D{}: no over-segmented grain in any condition;
+2 merges of 240 at $w/r$ = 0.8.}\label{tab:synth}
+\begin{tabular}{lccccc}\toprule
+condition & valid GT & \textbf{\D} & first 6c & BA-TOS-SF & Cellpose-SAM \\ \midrule
+spheres $r$ = 10 & 788 & \textbf{1.000 / 1.000} & 0.991 / 0.989 & 0.181 / 0.000 & 1.000 / 1.000 \\
+ellipsoids $a/b$ = 1.0 & 795 & \textbf{1.000 / 1.000} & 0.794 / 0.987 & 0.037 / 0.000 & 1.000 / 1.000 \\
+\quad 1.3 & 782 & \textbf{1.000 / 1.000} & 0.997 / 0.802 & 0.626 / 0.310 & 1.000 / 1.000 \\
+\quad 1.6 & 786 & \textbf{1.000 / 1.000} & 0.994 / 0.998 & 0.628 / 0.075 & 1.000 / 1.000 \\
+\quad 2.0 & 751 & \textbf{1.000 / 1.000} & 0.999 / 1.000 & 0.640 / 0.410 & 1.000 / 1.000 \\
+\quad 2.5 & 706 & \textbf{1.000 / 1.000} & 1.000 / 1.000 & 0.107 / 0.118 & 1.000 / 1.000 \\
+bimodal $r$ = 7 / 14 & 1469 & \textbf{1.000 / 1.000} & 0.138 / 0.089 & 0.265 / 0.001 & 1.000 / 1.000 \\
+pairs, neck $w/r$ = 0.2 & 240 & \textbf{1.000 / 1.000} & 1.000 / 1.000 & 0.000 / 0.000 & 1.000 / 1.000 \\
+\quad 0.4 & 240 & \textbf{1.000 / 1.000} & 1.000 / 1.000 & 0.000 / 0.000 & 1.000 / 1.000 \\
+\quad 0.6 & 240 & \textbf{1.000 / 1.000} & 0.000 / 0.000 & 0.000 / 0.000 & 1.000 / 1.000 \\
+\quad 0.8 & 240 & \textbf{0.994 / 0.994} & 0.000 / 0.000 & 0.000 / 0.000 & 1.000 / 1.000 \\
+\bottomrule
+\end{tabular}\end{table}
+
+\D{} separates every condition, including the wide necks ($w/r$ = 0.6) where the first 6c merged every pair and both
+populations of the bimodal packs; BA-TOS-SF fails without dark cores and stops on all pair packs (its matched-count
+fallback finds too few markers). Cellpose-SAM scores 1.000 everywhere: these renderings are easy for it.
 
 \textbf{EDT ambiguity.} A sphere pair joined by a neck of radius $0.8\,r$ and the waist of a 2.5:1 ellipsoid have the same EDT
 depth relative to the grain radius: the pair's smaller branch rises 0.105--0.15\,$\rg$ above the neck, the ellipsoid's waist
@@ -147,7 +170,9 @@ enclosed dark core ($<0.1\,V_g$) of the 64 crops with its shell's grey level, wi
 neighbour (test GT volume fraction in face merges 0.093, Cellpose-SAM 0.024). Re-running the 6c-v2 selector (the same as \D's) with a 20-voxel halo
 of real data removes 98\,\% of them (dev: 450 $\rightarrow$ 10 instances, TP unchanged with tile ownership). This is a crop
 effect that full-volume tiling removes, not a selector property; on test it was not run.
-\item \textbf{Bimodal sizes.} One scale $\rg$ cannot serve two grain populations (radii 7 and 14 voxels, Table~\ref{tab:synth}).
+\item \textbf{Broad size distributions.} One scale $\rg$ serves both populations of the synthetic bimodal packs (radii 7 and 14
+voxels: F1 1.000, the first 6c 0.09--0.14; Table~\ref{tab:synth}), but no real specimen with a broad or bimodal size distribution has
+been tested yet.
 \item \textbf{Small contacts through blurred rims.} Contact recall is 0.975 (6c-v2 0.989). The 450 contacts lost against 6c-v2 are
 small (median 19 contact faces vs 110) and in 92\,\% of them the GT contact is at or below the Otsu level: the grains touch
 through a partial-volume rim, and \D{}, with its boundary on GT, leaves the gap. A tolerance in the contact definition does not
@@ -166,7 +191,7 @@ one background voxel allowed between the instances & 0.986 / 0.989 & 400 & 297 /
 
 \begin{enumerate}
 \item \textbf{Resolution sweep:} downsample to $\rg$ = 8 \ldots{} 3 voxels and find where each method breaks (small-particle gap).
-\item \textbf{Bimodal and broad size distributions:} a multi-scale $\rg$, tested on synthetic packs first.
+\item \textbf{Broad size distributions on real data:} the synthetic bimodal packs pass; find real scans with a wide size range.
 \item \textbf{Full volume:} tiled \D{} with halo and core ownership (removes the face merges), then contacts against the authors'
 ContactPoint files and grain tracking between scans 00 and 01.
 \end{enumerate}

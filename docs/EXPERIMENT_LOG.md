@@ -1266,3 +1266,46 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
   - Membrane FPs, test: SF 1 / 1, 6c-v2 4 / 4, Cellpose 4 / 3.
 - Write-up: `results/edt_shapes/6C_V3.md` §7.
 - all_runs.csv: 64 rows `e3_nocore_6cv3/<crop>` (code 819057d); 4476 → 4540.
+
+## 2026-12-19 — Contribution map and meeting slides rebuilt with the final results (BA-TOS-D = 6c-v3); 6c-v3 on the synthetic packs
+
+**New numbers.** No method or parameter changed.
+- `scripts/contribution_map_numbers.py` writes `results/contribution_map/final_table.{csv,md}`: the 52-test-crop table SF vs 6c-v3 vs Cellpose-SAM, pooled throughout.
+  - Detection, contacts and core-free F1 come from `results/nocore/four_methods/per_crop.csv`.
+  - Grain level comes from the `run_6c_lite` grain code. SF was computed here: cache `runs\edt_shapes\lite_sfgrains`, from the v3 test run.
+- Checks passed:
+  - grain TP = evaluator TP;
+  - 6c-v3 and Cellpose grain level = `results/edt_shapes/lite/test_grain_level.csv`.
+- SF grain level: median signed surface distance +0.02 voxel; 50.0 % of grains within ±5 % volume.
+- Pooled F1@0.75: SF 0.875, 6c-v3 0.999, Cellpose 0.997. mIoU over matched grains: 0.908 / 0.951 / 0.898.
+- Runtime, CPU medians per crop:
+  - 6c-v3: 60 s (mask + selector) plus the 21 s scale estimate (start of the v3 run to `scale.json`);
+  - SF: 397 s.
+- Parameters:
+  - SF: 93 constants (`batos_v3.constants.TABLE`).
+  - 6c-v3: 6.
+  - Cellpose-SAM: 304.6 M weights, counted from the `cpsam_v2` checkpoint (304.5 M in the encoder).
+
+**Frozen 6c-v3 on the 110 synthetic packs** (E2 set, `scripts/run_synth_6cv3.py`)
+- Ran from the tag worktree after the freeze check. 110/110 ok, 827 s.
+- Evaluated with `run_6c_fixes.eval_one` → `results/edt_shapes/fixes/grid_6cv3_synth.csv`, `results/synth_shapes/6cv3_by_condition.csv`, `6cv3_tables.md`.
+- Results, F1@0.50, with and without a dark core:
+  - 1.000 on spheres, all ellipsoids 1.0–2.5, bimodal, and pairs w/r 0.2–0.6;
+  - 0.994 on pairs w/r 0.8 (2 merges of 240).
+- No over-segmented grain.
+- Bimodal: 1.000 / 1.000 (first 6c 0.138 / 0.089). So the bimodal failure of the E2 report belongs to the frozen volume selector, not to 6c-v3.
+  - The requested limitation "bimodal sizes" was therefore rewritten in the contribution map as "broad size distributions on real data not yet tested".
+- Design data: the pair and ellipsoid packs were design data for the selector (grids F1, F1b, V_min); the spheres and bimodal packs were not.
+- all_runs.csv: +110 rows `phase6c_fix_6cv3_a0.1_b8_s0.93_m0.1vg/<pack>` (commit of the tag after the history rewrite, 819057d); 4540 → 4650.
+
+**Figures**
+- `scripts/contribution_map_figures.py` → `paper/figs/journal/cmap_iou_scatter_6cv3.png`, `cmap_volume_ratio_6cv3.png`.
+  - Same design as `results/compare_6c_cellpose/{iou_scatter,volume_ratio}.png`, which show 6c-v2. Redrawn for 6c-v3 from the 6c-v3 grain cache.
+  - Palette slots 1–2 of the dataviz default.
+- `cmap_gt261_two_spheres.png` = the gallery panel 6c-FN-01 (6c-v2 column; 6c-v3 gives the same two halves, 17 580 / 17 739 voxels).
+
+**Documents**
+- `docs/CONTRIBUTION_MAP.tex` → `.pdf` (XeLaTeX): 4 pages, references on page 4.
+- `paper/slides_meeting/BATOS_contribution_map.tex` → `.pdf` (pdfLaTeX): title + 3 content slides + the template closers.
+- The citation for the Cellpose size-model claim is now [14] (EM3M) only.
+- `docs/CONTRIBUTION_MAP.md` (the older Markdown version) was not updated.
