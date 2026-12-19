@@ -1,0 +1,24 @@
+{
+ "bt": {
+  "median_s": 397.2,
+  "max_s": 566.7,
+  "median_peak_gb": 3.2345214843749996,
+  "max_peak_gb": 3.56298828125
+ },
+ "dt": {
+  "median_s": 82.0,
+  "max_s": 445.0,
+  "median_peak_gb": 5.427685546875,
+  "max_peak_gb": 5.73935546875,
+  "median_scale_s": 20.9,
+  "median_mask_s": 7.1,
+  "median_tree_s": 54.2
+ },
+ "cp": {
+  "median_s": 29.995,
+  "max_s": 31.6,
+  "median_peak_gb": 3.3646484375,
+  "max_peak_gb": 3.45732421875,
+  "median_vram_gb": 1.771484375
+ }
+}

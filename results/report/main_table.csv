@@ -1,0 +1,4 @@
+method,TP / FP / FN,F1@0.50,F1@0.75,mIoU,median signed surface distance,within 5 %,contacts P,contacts R,F1@0.50 core-free,median s per crop,median peak GB,HD95,volume ratio,face-merge instances,face-merge GT volume fraction,membrane FPs
+BA-TOS,7437 / 354 / 1177,0.9067,0.8746,0.908,0.02,0.5,0.93,0.801,0.1849,397.2,3.2345214843749996,6.513665162132005,1.004 ± 0.113,4114,0.5102112256058309,1
+distance-tree,8613 / 4 / 1,0.9997,0.999,0.951,-0.019,0.918,0.995,0.975,0.9997,82.0,5.427685546875,1.27,0.986 ± 0.034,1421,0.093,0
+Cellpose-SAM,8613 / 32 / 1,0.9981,0.9972,0.898,0.58,0.013,0.962,0.998,0.9982,29.995,3.3646484375,1.07,1.096 ± 0.026,391,0.024,4

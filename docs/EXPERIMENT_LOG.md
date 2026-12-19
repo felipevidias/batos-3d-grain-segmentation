@@ -1309,3 +1309,23 @@ Consequence: scripts/run_v2_control.py and any intermediate-level determinism ch
 - `paper/slides_meeting/BATOS_contribution_map.tex` → `.pdf` (pdfLaTeX): title + 3 content slides + the template closers.
 - The citation for the Cellpose size-model claim is now [14] (EM3M) only.
 - `docs/CONTRIBUTION_MAP.md` (the older Markdown version) was not updated.
+
+## 2026-12-19 — Technical report for the coauthors; dev sensitivity sweep; halo test on one test crop
+
+**Report** `docs/TECHNICAL_REPORT_2026-12.tex` → `.pdf` (pdfLaTeX, 22 pages, 25 figure floats, largest overfull box 3.2 pt).
+- Naming rule: "the distance-tree method" (= 6c-v3, tag `batos-6c-v3`) and "BA-TOS" (= the SIBGRAPI method); internal labels only in the appendix tag table.
+- Figure scripts in `scripts/report_figs/` (shared helpers `common.py`); figures in `paper/figs/report/` (f01a–f15), plus the reused `paper/figs/journal/cm2_measurement_errors.png` and `fig3_crop05_flatten_offset.png`.
+- Numbers in `results/report/` (main table, per-crop cost, bimodal classes, f*_numbers.json, sensitivity, halo).
+- `docs/CONTRIBUTION_MAP.md` rewritten to match the report (same naming rule, six parameters).
+
+**Dev sensitivity sweep** (`scripts/report_figs/sweep_dev.py`): frozen 6c-v3 from the tag worktree (freeze check passed), one selector argument changed at a time, 12 dev crops.
+- Variants: α 0.05/0.075/0.15/0.2; β 2/4/16; s 0.85/0.90/0.97/off; r_g factor (selector only) 0.8/0.9/1.1/1.2; V_min 0–0.5 V_g from one no-floor run (the floor only deletes instances).
+- 192 runs ok, 6938 s, 2 workers. Evaluation: evaluate_v2 no-marker + face merges (fraction 0.50) → `results/report/sensitivity_dev.csv` (276 rows), `f13_numbers.csv`, `paper/figs/report/f13_sensitivity.png`.
+- Dev pooled F1@0.50 = 1.000 everywhere except α 0.05 (8 FP, 1 FN; 0.998), V_min 0 (46 FP; 0.992), r_g ×0.8 (1 FP; 0.9998). mIoU 0.9561–0.9566. Face-merge instances 291 (α 0.05) → 417 (frozen) → 624 (α 0.2); 369 (r_g ×0.8) → 477 (×1.2). s has no effect on dev. vmin_0.1 reproduces the frozen run (checked by the script).
+- The mask settings (core erosion r_g, opening r_g/2) were not swept.
+
+**Halo test** (`scripts/report_figs/halo_test.py`): EFRGP01_00_test01 padded by 20 voxels of real greyscale (inner block checked bit-identical), prep_lite + frozen 6c-v3 on the padded block, cut back, ownership by core → `results/report/f06_halo.json`, `paper/figs/report/f06a_render.png`, `f06b_halo.png`.
+- Face-merge instances 39 → 2; GT volume fraction in face merges 0.085 → 0.004 (−95 %); TP 270 / FP 0 / FN 0 unchanged; mIoU 0.966 → 0.967.
+- 67 instances owned by the halo removed; without ownership 3 FP (F1 0.994).
+
+**all_runs.csv:** not appended (4650 data rows unchanged). The sweep and the halo test are report diagnostics, handled like the Phase 5a sensitivity exception; their tables of record are `results/report/sensitivity_dev.csv` and `results/report/f06_halo.json`.
